@@ -1,0 +1,433 @@
+"""Ana pencere: ekranin ustunde hap, uzerine gelince panele donusur."""
+import datetime as dt
+
+from PyQt6.QtCore import (Qt, QRect, QRectF, QPropertyAnimation, QEasingCurve, QTimer, QPoint)
+from PyQt6.QtGui import (QPainter, QPainterPath, QColor, QLinearGradient, QPen, QGuiApplication,
+                         QCursor, QFontMetrics)
+from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget,
+                             QToolButton, QButtonGroup, QLineEdit, QLabel, QPlainTextEdit, QTextEdit)
+
+from . import theme
+from .config import SETTINGS
+from .i18n import t, lang, set_lang, clock, short_date, long_date
+from .weather import describe, fmt_temp, draw_weather
+
+PILL_W, PILL_H = 340, 36
+PEEK_W = 440
+PANEL_W = 700
+# Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
+TAB_H = {"music": 290, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
+         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 360}
+
+
+def panel_h(tab):
+    return TAB_H.get(tab, 360)
+TOP_GAP = 6
+
+TABS = ["music", "search", "ai", "weather", "system", "capture", "clipboard", "shelf", "quick",
+        "notes", "notifications", "settings"]
+
+
+def _bg_path(rect: QRectF, radius):
+    path = QPainterPath()
+    path.addRoundedRect(rect, radius, radius)
+    return path
+
+
+# ====================================================================== hap
+class PillView(QWidget):
+    def __init__(self, ctx, parent):
+        super().__init__(parent)
+        self.ctx = ctx
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.title = ""
+        self.playing = False
+        self.peek = None
+        self.weather = None  # (tur, gunduz, sicaklik_metni)
+        self._phase = 0
+        self._clock = QTimer(self, interval=1000, timeout=self.update)
+        self._clock.start()
+        self._bars = QTimer(self, interval=110, timeout=self._step)
+        ctx.worker.media_changed.connect(self._media)
+        ctx.weather.updated.connect(self._weather)
+
+    def _media(self, m):
+        self.title = (m.get("title") or "") if m.get("active") else ""
+        if m.get("active") and m.get("artist"):
+            self.title += "  ·  " + m["artist"]
+        self.playing = bool(m.get("active") and m.get("playing"))
+        if self.playing and not self._bars.isActive():
+            self._bars.start()
+        elif not self.playing:
+            self._bars.stop()
+        self.update()
+
+    def _weather(self, d):
+        cur = d.get("current", {})
+        kind, _ = describe(cur.get("weather_code", 3))
+        self.weather = (kind, bool(cur.get("is_day", 1)), fmt_temp(cur.get("temperature_2m")))
+        self.update()
+
+    def _step(self):
+        self._phase += 1
+        self.update()
+
+    def set_peek(self, text):
+        self.peek = text
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        now = dt.datetime.now()
+        r = self.rect().adjusted(16, 0, -14, 0)
+        cy = r.center().y()
+
+        # sol: saat (AM/PM)
+        p.setFont(theme.ui_font(12, bold=True))
+        p.setPen(QColor(theme.TEXT))
+        ck = clock(now)
+        cw = QFontMetrics(p.font()).horizontalAdvance(ck)
+        p.drawText(QRect(r.left(), r.top(), cw, r.height()), Qt.AlignmentFlag.AlignVCenter, ck)
+        left = r.left() + cw + 12
+
+        # sag: hava + muzik cubuklari
+        right = r.right()
+        if self.weather:
+            p.setFont(theme.ui_font(12, bold=True))
+            tw = QFontMetrics(p.font()).horizontalAdvance(self.weather[2])
+            p.setPen(QColor(theme.TEXT))
+            p.drawText(QRect(right - tw, r.top(), tw, r.height()), Qt.AlignmentFlag.AlignVCenter, self.weather[2])
+            draw_weather(p, QRectF(right - tw - 22, cy - 10, 20, 20), self.weather[0], self.weather[1])
+            right -= tw + 30
+        if self.playing:
+            bx = right - 14
+            for i in range(4):
+                h = 5 + ((self._phase * (i + 2) * 7 + i * 13) % 11)
+                p.fillRect(QRectF(bx + i * 4, cy - h / 2, 2.5, h), QColor(theme.ACCENT_2))
+            right = bx - 10
+
+        # orta: bildirim > sarki > gun ve tarih
+        if self.peek:
+            text, col, bold = self.peek, theme.ACCENT_2, True
+        elif self.title and self.playing:
+            text, col, bold = self.title, theme.MUTED, False
+        else:
+            text, col, bold = short_date(now), theme.MUTED, False
+        p.setFont(theme.ui_font(12, bold=bold))
+        p.setPen(QColor(col))
+        box = QRect(left, r.top(), right - left, r.height())
+        el = QFontMetrics(p.font()).elidedText(text, Qt.TextElideMode.ElideRight, box.width())
+        p.drawText(box, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter, el)
+
+
+# ====================================================================== panel
+class PanelView(QWidget):
+    def __init__(self, ctx, island):
+        super().__init__(island)
+        self.ctx = ctx
+        self.island = island
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 10, 16, 14)
+        lay.setSpacing(8)
+
+        bar = QHBoxLayout()
+        bar.setSpacing(2)
+        bar.addStretch(1)
+        self.group = QButtonGroup(self)
+        self.buttons = {}
+        self.date = QLabel(self)
+        self.date.setFont(theme.ui_font(11))
+        self.date.setStyleSheet(f"color: {theme.MUTED};")
+        self.date.setFixedWidth(150)
+        self._date_t = QTimer(self, interval=30_000, timeout=self._update_date)
+        self._date_t.start()
+        self._update_date()
+        bar.insertWidget(0, self.date)
+        for key in TABS:
+            b = QToolButton(self)
+            if key == "weather":
+                from .weather import weather_icon
+                b.setIcon(weather_icon("partly", True, 18))
+            else:
+                b.setText(theme.glyph(key))
+            b.setFont(theme.icon_font(15))
+            b.setToolTip(t("tab." + key))
+            b.setCheckable(True)
+            b.setFixedSize(32, 30)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: self.show_tab(k))
+            self.group.addButton(b)
+            self.buttons[key] = b
+            bar.addWidget(b)
+        bar.addStretch(1)
+        self.lang_b = QToolButton(self)
+        self.lang_b.setText("EN" if lang() == "tr" else "TR")
+        self.lang_b.setFont(theme.ui_font(11, bold=True))
+        self.lang_b.setToolTip(t("lang.toggle"))
+        self.lang_b.setFixedSize(34, 30)
+        self.lang_b.clicked.connect(lambda: island.switch_language("en" if lang() == "tr" else "tr"))
+        bar.addWidget(self.lang_b)
+        self.pin = QToolButton(self)
+        self.pin.setText(theme.glyph("pin"))
+        self.pin.setFont(theme.icon_font(13))
+        self.pin.setToolTip(t("pin"))
+        self.pin.setCheckable(True)
+        self.pin.setFixedSize(30, 30)
+        self.pin.setChecked(island.pinned)
+        self.pin.toggled.connect(lambda v: setattr(island, "pinned", v))
+        bar.addWidget(self.pin)
+        lay.addLayout(bar)
+
+        self.stack = QStackedWidget(self)
+        lay.addWidget(self.stack, 1)
+        from .pages import build_pages
+        self.pages = build_pages(ctx, self)
+        for key in TABS:
+            self.stack.addWidget(self.pages[key])
+        self.current = None
+        self.show_tab(SETTINGS.data.get("last_tab", "music") if SETTINGS.data.get("last_tab") in TABS else "music")
+
+    def _update_date(self):
+        self.date.setText(long_date(dt.datetime.now()))
+
+    def show_tab(self, key):
+        self.current = key
+        self.buttons[key].setChecked(True)
+        page = self.pages[key]
+        self.stack.setCurrentWidget(page)
+        if key not in ("search", "settings"):
+            SETTINGS.data["last_tab"] = key
+            SETTINGS.save()
+        if self.isVisible() and hasattr(page, "on_shown"):
+            page.on_shown()
+        self.island.fit_tab()
+
+    def on_shown(self):
+        page = self.pages[self.current]
+        if hasattr(page, "on_shown"):
+            page.on_shown()
+
+
+# ====================================================================== ada
+class Island(QWidget):
+    def __init__(self, ctx):
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.NoDropShadowWindowHint)
+        self.ctx = ctx
+        ctx.island = self
+        self.setWindowTitle("Mercan")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAcceptDrops(True)
+        self.expanded = False
+        self.pinned = False
+        self._peeking = False
+
+        self.pill = PillView(ctx, self)
+        self.panel = PanelView(ctx, self)
+        self.panel.setStyleSheet(theme.STYLE)
+        self.panel.hide()
+
+        self.anim = QPropertyAnimation(self, b"geometry", self)
+        self.anim.setDuration(240)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.finished.connect(self._anim_done)
+
+        self._expand_t = QTimer(self, singleShot=True, timeout=self.expand)
+        self._collapse_t = QTimer(self, singleShot=True, timeout=self.collapse)
+        self._peek_t = QTimer(self, singleShot=True, timeout=self._end_peek)
+
+        self.setGeometry(self._rect(PILL_W, PILL_H))
+        scr = QGuiApplication.primaryScreen()
+        if scr:
+            scr.geometryChanged.connect(lambda *_: self.setGeometry(self._current_rect()))
+        ctx.notes_center.notified.connect(lambda ti, bo: self.peek(f"{ti}: {bo}" if bo else ti))
+
+    # ------------------------------------------------------------ geometri
+    def _rect(self, w, h):
+        scr = QGuiApplication.primaryScreen()
+        g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
+        return QRect(g.x() + (g.width() - w) // 2, g.y() + TOP_GAP, w, h)
+
+    def _current_rect(self):
+        if self.expanded:
+            return self._rect(PANEL_W, panel_h(self.panel.current))
+        return self._rect(PEEK_W if self._peeking else PILL_W, PILL_H)
+
+    def _animate(self, target):
+        self.anim.stop()
+        self.anim.setStartValue(self.geometry())
+        self.anim.setEndValue(target)
+        self.anim.start()
+
+    def resizeEvent(self, e):
+        self.pill.setGeometry(self.rect())
+        self.panel.setGeometry(0, 0, PANEL_W, max(self.height(), 200) if self.expanded else panel_h(self.panel.current))
+        super().resizeEvent(e)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        radius = min(r.height() / 2, 24)
+        g = QLinearGradient(0, 0, 0, r.height())
+        top, bottom = theme.PILL if r.height() <= PILL_H + 1 else theme.BG
+        alpha = max(theme.OPACITY, 235) if r.height() <= PILL_H + 1 else theme.OPACITY
+        g.setColorAt(0, QColor(*top, alpha))
+        g.setColorAt(1, QColor(*bottom, alpha))
+        path = _bg_path(r, radius)
+        p.fillPath(path, g)
+        p.setPen(QPen(theme.ovc(40), 1))
+        p.drawPath(path)
+
+    # ------------------------------------------------------------ ac / kapa
+    def expand(self, tab=None):
+        if tab:
+            self.panel.show_tab(tab)
+        if self.expanded:
+            return
+        self.expanded = True
+        self._peek_t.stop()
+        self._peeking = False
+        self.pill.set_peek(None)
+        self.pill.hide()
+        self._animate(self._rect(PANEL_W, panel_h(self.panel.current)))
+
+    def collapse(self, force=False):
+        if not self.expanded:
+            return
+        if not force:
+            if self.pinned or QApplication.activePopupWidget() is not None:
+                return
+            if self.geometry().contains(QCursor.pos()):
+                return
+            if self._typing():
+                return
+        self.expanded = False
+        self.panel.hide()
+        self.pill.show()
+        self._animate(self._rect(PILL_W, PILL_H))
+
+    def _typing(self):
+        fw = QApplication.focusWidget()
+        return self.isActiveWindow() and isinstance(fw, (QLineEdit, QPlainTextEdit, QTextEdit)) \
+            and bool(fw.text() if isinstance(fw, QLineEdit) else fw.toPlainText())
+
+    def _anim_done(self):
+        if self.expanded and not self.panel.isVisible():
+            self.panel.show()
+            self.panel.on_shown()
+        self.update()
+
+    def fit_tab(self):
+        """Acikken sekme degisince yuksekligi icerige uydur."""
+        if self.expanded and getattr(self, "panel", None) is not None:
+            target = self._rect(PANEL_W, panel_h(self.panel.current))
+            if target != self.geometry() and (self.anim.state() != self.anim.State.Running
+                                              or self.anim.endValue() != target):
+                self._animate(target)
+
+    def apply_theme(self):
+        theme.apply()
+        self.rebuild_panel()
+        self.pill.update()
+        self.update()
+        for cb in self.ctx.on_language:
+            cb()
+
+    def switch_language(self, code):
+        set_lang(code)
+        self.rebuild_panel()
+        for cb in self.ctx.on_language:
+            cb()
+
+    def rebuild_panel(self):
+        old = self.panel
+        tab = old.current
+        self.panel = PanelView(self.ctx, self)
+        self.panel.setStyleSheet(theme.STYLE)
+        self.panel.setGeometry(0, 0, PANEL_W, self.height() if self.expanded else panel_h(tab))
+        self.panel.show_tab(tab)
+        old.hide()
+        old.deleteLater()
+        if self.expanded:
+            self.panel.show()
+            self.panel.on_shown()
+        else:
+            self.panel.hide()
+        self.pill.update()
+
+    def toggle_search(self):
+        if self.expanded and self.panel.current == "search":
+            self.collapse(force=True)
+            return
+        self.expand("search")
+        self.raise_()
+        self.activateWindow()
+        QTimer.singleShot(260, self.panel.pages["search"].focus_input)
+
+    def open_panel(self, tab=None):
+        self.expand(tab)
+        self.raise_()
+        self.activateWindow()
+
+    # ------------------------------------------------------------ kisa bildirim
+    def peek(self, text):
+        if self.expanded:
+            return
+        self._peeking = True
+        self.pill.set_peek(text)
+        self._animate(self._rect(PEEK_W, PILL_H))
+        self._peek_t.start(4500)
+
+    def _end_peek(self):
+        self._peeking = False
+        self.pill.set_peek(None)
+        if not self.expanded:
+            self._animate(self._rect(PILL_W, PILL_H))
+
+    # ------------------------------------------------------------ olaylar
+    def enterEvent(self, e):
+        self._collapse_t.stop()
+        self.ctx.capture.remember_foreground()
+        if not self.expanded:
+            self._expand_t.start(int(SETTINGS.data.get("hover_delay", 150)))
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._expand_t.stop()
+        if self.expanded:
+            self._collapse_t.start(int(SETTINGS.data.get("collapse_delay", 450)))
+        super().leaveEvent(e)
+
+    def changeEvent(self, e):
+        if e.type() == e.Type.ActivationChange and not self.isActiveWindow() and self.expanded:
+            if not self.geometry().contains(QCursor.pos()) and not self.pinned:
+                QTimer.singleShot(150, lambda: self.collapse(force=QApplication.activePopupWidget() is None
+                                                             and not self.geometry().contains(QCursor.pos())))
+        super().changeEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_Escape:
+            self.collapse(force=True)
+            return
+        super().keyPressEvent(e)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+            self._collapse_t.stop()
+            self.expand("shelf")
+
+    def dragMoveEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dragLeaveEvent(self, e):
+        self._collapse_t.start(900)
+
+    def dropEvent(self, e):
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            self.ctx.shelf.add(paths)
+            e.acceptProposedAction()

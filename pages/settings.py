@@ -1,0 +1,238 @@
+from PyQt6.QtCore import Qt, QTimer, QRectF
+from PyQt6.QtGui import QColor, QPainter, QLinearGradient, QPainterPath, QPen
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QComboBox, QCheckBox, QSlider,
+                             QLabel, QPushButton, QApplication, QColorDialog, QAbstractButton)
+
+from .. import system, theme, __version__
+from ..config import SETTINGS, DATA_DIR, IS_WIN, set_autostart
+from ..i18n import t, lang
+from . import muted, header
+
+SWATCHES = ["#8B6CFF", "#33C3DB", "#4FC57A", "#FF7A59", "#FF5D8F", "#F4B740", "#7AA2FF", "#E8E8F0"]
+
+
+class ThemeSwatch(QAbstractButton):
+    """Temanin arka plan degradesi + vurgu noktasi."""
+
+    def __init__(self, key):
+        super().__init__()
+        self.key = key
+        self.setFixedSize(64, 46)
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        th = theme.THEMES[key]
+        self.setToolTip(th["tr"] if lang() == "tr" else th["en"])
+
+    def paintEvent(self, _):
+        th = theme.THEMES[self.key]
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(2, 2, -2, -14)
+        path = QPainterPath()
+        path.addRoundedRect(r, 9, 9)
+        g = QLinearGradient(0, r.top(), 0, r.bottom())
+        g.setColorAt(0, QColor(*th["bg"][0]))
+        g.setColorAt(1, QColor(*th["bg"][1]))
+        p.fillPath(path, g)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(th["accent"]))
+        p.drawEllipse(r.center(), 6, 6)
+        p.setBrush(QColor(th["accent2"]))
+        p.drawEllipse(r.center() + QRectF(0, 0, 14, 0).topRight(), 4, 4)
+        pen = QPen(QColor(theme.ACCENT) if self.isChecked() else theme.ovc(50), 2 if self.isChecked() else 1)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(path)
+        p.setPen(QColor(theme.TEXT if self.isChecked() else theme.MUTED))
+        p.setFont(theme.ui_font(10, bold=self.isChecked()))
+        p.drawText(QRectF(0, self.height() - 13, self.width(), 13), Qt.AlignmentFlag.AlignCenter,
+                   th["tr"] if lang() == "tr" else th["en"])
+
+
+class ColorDot(QAbstractButton):
+    def __init__(self, color):
+        super().__init__()
+        self.color = color
+        self.setFixedSize(24, 24)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(theme.ovc(120), 2) if QColor(self.color) == QColor(theme.ACCENT) else Qt.PenStyle.NoPen)
+        p.setBrush(QColor(self.color))
+        p.drawEllipse(QRectF(self.rect()).adjusted(2, 2, -2, -2))
+
+
+class SettingsPage(QWidget):
+    def __init__(self, ctx, panel):
+        super().__init__()
+        self.ctx = ctx
+        root = QHBoxLayout(self)
+        root.setContentsMargins(10, 4, 10, 0)
+        root.setSpacing(24)
+
+        # ---------------------------------------------------------- genel
+        left = QVBoxLayout()
+        left.setSpacing(10)
+        left.addWidget(header(f"{t('settings.general')}  ·  Mercan {__version__}"))
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("settings.lang")))
+        self.lang = QComboBox()
+        self.lang.addItem("Türkçe", "tr")
+        self.lang.addItem("English", "en")
+        self.lang.setCurrentIndex(0 if lang() == "tr" else 1)
+        self.lang.currentIndexChanged.connect(self._lang)
+        row.addWidget(self.lang)
+        row.addSpacing(12)
+        row.addWidget(QLabel(t("weather.unit")))
+        self.unit = QComboBox()
+        self.unit.addItem("°C", "C")
+        self.unit.addItem("°F", "F")
+        self.unit.setCurrentIndex(0 if SETTINGS.data.get("temp_unit", "C") == "C" else 1)
+        self.unit.currentIndexChanged.connect(self._unit)
+        row.addWidget(self.unit)
+        row.addStretch(1)
+        left.addLayout(row)
+
+        self.auto = QCheckBox(t("settings.autostart"))
+        self.auto.setChecked(bool(SETTINGS.data.get("autostart")))
+        self.auto.setEnabled(IS_WIN)
+        self.auto.toggled.connect(self._auto)
+        left.addWidget(self.auto)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("settings.hover")))
+        self.hover = QSlider(Qt.Orientation.Horizontal)
+        self.hover.setRange(0, 800)
+        self.hover.setValue(int(SETTINGS.data.get("hover_delay", 150)))
+        self.hover_l = muted("", 11)
+        self.hover_l.setFixedWidth(50)
+        self.hover.valueChanged.connect(self._hover)
+        self._hover(self.hover.value(), save=False)
+        row.addWidget(self.hover, 1)
+        row.addWidget(self.hover_l)
+        left.addLayout(row)
+
+        self.hotkey = muted("", 11)
+        left.addWidget(self.hotkey)
+        left.addStretch(1)
+        row = QHBoxLayout()
+        data = QPushButton(t("settings.data"))
+        data.clicked.connect(lambda: system.open_target(str(DATA_DIR)))
+        row.addWidget(data)
+        quit_b = QPushButton(t("settings.quit"))
+        quit_b.clicked.connect(QApplication.quit)
+        row.addWidget(quit_b)
+        row.addStretch(1)
+        left.addLayout(row)
+        root.addLayout(left, 1)
+
+        # ---------------------------------------------------------- gorunum
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        right.addWidget(header(t("settings.look")))
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        current = SETTINGS.data.get("theme", "mercan")
+        for i, key in enumerate(theme.THEMES):
+            sw = ThemeSwatch(key)
+            sw.setChecked(key == current)
+            sw.clicked.connect(lambda _=False, k=key: self._theme(k))
+            grid.addWidget(sw, i // 3, i % 3)
+        right.addLayout(grid)
+
+        right.addWidget(QLabel(t("settings.accent")))
+        dots = QHBoxLayout()
+        dots.setSpacing(4)
+        for c in SWATCHES:
+            d = ColorDot(c)
+            d.clicked.connect(lambda _=False, cc=c: self._accent(cc))
+            dots.addWidget(d)
+        dots.addStretch(1)
+        right.addLayout(dots)
+        row = QHBoxLayout()
+        pick = QPushButton(t("settings.accent_pick"))
+        pick.clicked.connect(self._pick)
+        reset = QPushButton(t("settings.accent_reset"))
+        reset.clicked.connect(lambda: self._accent(None))
+        row.addWidget(pick)
+        row.addWidget(reset)
+        row.addStretch(1)
+        right.addLayout(row)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("settings.opacity")))
+        self.opacity = QSlider(Qt.Orientation.Horizontal)
+        self.opacity.setRange(70, 100)
+        self.opacity.setValue(int(SETTINGS.data.get("opacity", 94)))
+        self.op_l = muted(f"{self.opacity.value()}%", 11)
+        self.op_l.setFixedWidth(36)
+        self.opacity.valueChanged.connect(self._opacity)
+        row.addWidget(self.opacity, 1)
+        row.addWidget(self.op_l)
+        right.addLayout(row)
+        right.addStretch(1)
+        root.addLayout(right, 1)
+
+    # ------------------------------------------------------------
+    def on_shown(self):
+        lines = []
+        if getattr(self.ctx, "hotkey_name", None):
+            lines.append(t("settings.hotkey", k=self.ctx.hotkey_name))
+        if getattr(self.ctx, "capture_hotkey", None):
+            lines.append(f"{self.ctx.capture_hotkey}  — {t('tab.capture')}")
+        self.hotkey.setText("\n".join(lines))
+
+    def _restyle(self):
+        # paneli yeniden kur; bu sayfa da yenisiyle degisir
+        QTimer.singleShot(0, self.ctx.island.apply_theme)
+
+    def _theme(self, key):
+        SETTINGS.data["theme"] = key
+        SETTINGS.data["accent"] = None
+        SETTINGS.save()
+        self._restyle()
+
+    def _accent(self, color):
+        SETTINGS.data["accent"] = color
+        SETTINGS.save()
+        self._restyle()
+
+    def _pick(self):
+        isl = self.ctx.island
+        was = isl.pinned
+        isl.pinned = True
+        c = QColorDialog.getColor(QColor(theme.ACCENT), self, t("settings.accent"))
+        isl.pinned = was
+        if c.isValid():
+            self._accent(c.name())
+
+    def _opacity(self, v):
+        self.op_l.setText(f"{v}%")
+        SETTINGS.data["opacity"] = v
+        SETTINGS.save()
+        theme.OPACITY = int(v * 255 / 100)
+        self.ctx.island.update()
+
+    def _lang(self):
+        code = self.lang.currentData()
+        if code != lang():
+            self.ctx.island.switch_language(code)
+
+    def _unit(self):
+        SETTINGS.data["temp_unit"] = self.unit.currentData()
+        SETTINGS.save()
+        if self.ctx.weather.data:
+            self.ctx.weather.updated.emit(self.ctx.weather.data)
+
+    def _auto(self, v):
+        SETTINGS.data["autostart"] = v
+        SETTINGS.save()
+        set_autostart(v)
+
+    def _hover(self, v, save=True):
+        self.hover_l.setText(f"{v} ms")
+        if save:
+            SETTINGS.data["hover_delay"] = v
+            SETTINGS.save()
