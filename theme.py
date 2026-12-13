@@ -76,7 +76,8 @@ GLYPHS = {
     "add": (0xE710, "+"), "link": (0xE71B, "🔗"), "image": (0xEB9F, "▣"),
     "doc": (0xE8A5, "≡"), "folder": (0xE8B7, "▭"), "app": (0xE71D, "▦"),
     "timer": (0xE916, "⏱"), "calc": (0xE8EF, "="), "web": (0xE774, "🌐"),
-    "drag": (0xE7C2, "⇲"), "system": (0xE9D2, "▲"), "capture": (0xE722, "⧉"), "clear": (0xE894, "⌫"),
+    "drag": (0xE7C2, "⇲"), "system": (0xE9D2, "▲"), "capture": (0xE722, "⧉"),
+    "game": (0xE7FC, "🎮"), "clear": (0xE894, "⌫"),
 }
 
 _icon_family = None

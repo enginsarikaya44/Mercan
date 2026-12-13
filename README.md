@@ -39,10 +39,12 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 | ![System](docs/screenshots/en_system.png) | ![AI](docs/screenshots/en_ai.png) |
 | **Clipboard history** | **File shelf** |
 | ![Clipboard](docs/screenshots/en_clipboard.png) | ![Shelf](docs/screenshots/en_shelf.png) |
-| **Quick settings** | **Screenshots** |
-| ![Quick settings](docs/screenshots/en_quick.png) | ![Screenshots](docs/screenshots/en_capture.png) |
-| **Reminders** | **Search** |
-| ![Notifications](docs/screenshots/en_notifications.png) | ![Search](docs/screenshots/en_search.png) |
+| **Timer & stopwatch** | **Quick settings & game mode** |
+| ![Timer](docs/screenshots/en_timer.png) | ![Quick settings](docs/screenshots/en_quick.png) |
+| **Screenshots** | **Reminders** |
+| ![Screenshots](docs/screenshots/en_capture.png) | ![Notifications](docs/screenshots/en_notifications.png) |
+| **Search** | |
+| ![Search](docs/screenshots/en_search.png) | |
 | **Notes** | **Settings & appearance** |
 | ![Notes](docs/screenshots/en_notes.png) | ![Settings](docs/screenshots/en_settings.png) |
 
@@ -61,6 +63,8 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 - **Clipboard history**: the last 200 texts, links, images and files, with pinning and search. Copies marked private by password managers are skipped.
 - **File shelf**: drop files on the pill, then drag them out wherever you need them.
 - **Quick settings**: volume, brightness, battery, Wi-Fi, Bluetooth, lock, Task Manager and more.
+- **Timer & stopwatch**: presets from 1 minute to 1 hour or any custom time (`7:30`, `12`, `90s`), pause, +1 min; a stopwatch with laps. The countdown also shows in the pill, keeps running after a restart and notifies you when it ends.
+- **Game & full-screen mode**: the island hides itself while a full-screen game, video or presentation is in front on the main display. Turn it on by hand with **Ctrl+Alt+G**, the tray menu or Quick settings. Notification sounds and pop-ups are held and you get a summary afterwards; the system monitor pauses to save resources.
 - **Notes** and **reminders**: `10m tea`, `18:30 meeting`, `tomorrow 09:00 dentist`.
 - **Appearance**: 6 themes, accent colour and opacity. **Language**: English / Türkçe, switches instantly.
 
@@ -68,7 +72,7 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 
 ### Installer (recommended)
 
-Run **`installer_yap.bat`**. It installs the Python packages, builds `Mercan.exe`, installs Inno Setup through winget if it's missing, and produces **`dist\Mercan-Setup-0.4.0.exe`**.
+Run **`installer_yap.bat`**. It installs the Python packages, builds `Mercan.exe`, installs Inno Setup through winget if it's missing, and produces **`dist\Mercan-Setup-0.5.0.exe`**.
 
 - No admin rights needed (installs to `%LOCALAPPDATA%\Programs\Mercan`)
 - Start menu shortcut, optional desktop shortcut and "Start with Windows"
@@ -88,6 +92,7 @@ If you push the repository to GitHub, `.github/workflows/build.yml` builds the S
 | Hover over the pill | Opens the panel; it closes when the mouse leaves |
 | **Alt+Space** | Toggle search (Ctrl+Alt+Space if taken) |
 | **Ctrl+Alt+S** | Area screenshot (Alt+Shift+S if taken) |
+| **Ctrl+Alt+G** | Game mode on/off (Alt+Shift+G if taken) |
 | EN / TR button | Switch language instantly |
 | Drag a file onto the pill | Adds it to the file shelf |
 | 📌 | Keep the panel open |

@@ -80,6 +80,7 @@ class QuickPage(QWidget):
             ("airplane", "quick.airplane", False), ("screenshot", "quick.screenshot", False),
             ("lock", "quick.lock", False), ("taskmgr", "quick.taskmgr", False),
             ("nightlight", "quick.nightlight", False), ("energy", "quick.energy", False),
+            ("game", "quick.game", True),
         ]
         for i, (key, label, checkable) in enumerate(defs):
             b = QToolButton()
@@ -125,6 +126,10 @@ class QuickPage(QWidget):
         else:
             self.battery.setText("")
         self.ctx.worker.refresh_radios()
+        g = self.tiles["game"]
+        g.blockSignals(True)
+        g.setChecked(self.ctx.game.manual)
+        g.blockSignals(False)
 
     def _brightness(self, b):
         self.br.setEnabled(b is not None)
@@ -171,3 +176,5 @@ class QuickPage(QWidget):
             system.open_target("ms-settings:nightlight")
         elif key == "energy":
             system.open_target("ms-settings:batterysaver")
+        elif key == "game":
+            self.ctx.game.set_manual(checked)

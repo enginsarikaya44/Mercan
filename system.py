@@ -233,6 +233,17 @@ def register_capture_hotkey(flt, hwnd, callback):
     return None
 
 
+VK_G = 0x47
+
+
+def register_game_hotkey(flt, hwnd, callback):
+    if flt.register(hwnd, MOD_CONTROL | MOD_ALT, VK_G, callback):
+        return "Ctrl+Alt+G"
+    if flt.register(hwnd, MOD_ALT | MOD_SHIFT, VK_G, callback):
+        return "Alt+Shift+G"
+    return None
+
+
 def register_search_hotkey(flt, hwnd, callback):
     """Alt+Space dener, alinmissa Ctrl+Alt+Space. Kullanilan kisayolu dondurur."""
     if flt.register(hwnd, MOD_ALT, VK_SPACE, callback):

@@ -145,7 +145,8 @@ class Capturer(QObject):
         QTimer.singleShot(delay, fn)
 
     def _restore(self):
-        if self.ctx.island:
+        game = getattr(self.ctx, "game", None)
+        if self.ctx.island and not (game is not None and game.active):
             self.ctx.island.show()
 
     def area(self):

@@ -14,7 +14,9 @@ def build_pages(ctx, panel):
     from .weather import WeatherPage
     from .system import SystemPage
     from .capture import CapturePage
+    from .timer import TimerPage
     classes = {
+        "timer": TimerPage,
         "music": MusicPage, "search": SearchPage, "ai": AIPage, "weather": WeatherPage,
         "system": SystemPage, "capture": CapturePage, "clipboard": ClipboardPage,
         "shelf": ShelfPage, "quick": QuickPage, "notes": NotesPage,

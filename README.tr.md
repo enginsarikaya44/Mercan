@@ -37,10 +37,12 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 | ![Sistem](docs/screenshots/tr_system.png) | ![Yapay zekâ](docs/screenshots/tr_ai.png) |
 | **Pano geçmişi** | **Dosya rafı** |
 | ![Pano](docs/screenshots/tr_clipboard.png) | ![Raf](docs/screenshots/tr_shelf.png) |
-| **Hızlı ayarlar** | **Ekran görüntüsü** |
-| ![Hızlı ayarlar](docs/screenshots/tr_quick.png) | ![Ekran görüntüsü](docs/screenshots/tr_capture.png) |
-| **Hatırlatıcılar** | **Arama** |
-| ![Bildirimler](docs/screenshots/tr_notifications.png) | ![Arama](docs/screenshots/tr_search.png) |
+| **Zamanlayıcı ve kronometre** | **Hızlı ayarlar ve oyun modu** |
+| ![Zamanlayıcı](docs/screenshots/tr_timer.png) | ![Hızlı ayarlar](docs/screenshots/tr_quick.png) |
+| **Ekran görüntüsü** | **Hatırlatıcılar** |
+| ![Ekran görüntüsü](docs/screenshots/tr_capture.png) | ![Bildirimler](docs/screenshots/tr_notifications.png) |
+| **Arama** | |
+| ![Arama](docs/screenshots/tr_search.png) | |
 | **Notlar** | **Ayarlar ve görünüm** |
 | ![Notlar](docs/screenshots/tr_notes.png) | ![Ayarlar](docs/screenshots/tr_settings.png) |
 
@@ -59,6 +61,8 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 - **Pano geçmişi**: son 200 metin, bağlantı, görsel, dosya; sabitleme ve arama. Şifre yöneticilerinin gizli kopyaları kaydedilmez.
 - **Dosya rafı**: dosyaları hapa sürükle bırak, sonra istediğin yere sürükleyip çıkar.
 - **Hızlı ayarlar**: ses, parlaklık, pil, Wi-Fi, Bluetooth, kilitle, Görev Yöneticisi ve daha fazlası.
+- **Zamanlayıcı ve kronometre**: 1 dakikadan 1 saate hazır süreler ya da istediğin süre (`7:30`, `12`, `90sn`), duraklat, +1 dk; turlu kronometre. Geri sayım hapta da görünür, uygulama kapanıp açılsa da devam eder, bitince bildirim verir.
+- **Oyun ve tam ekran modu**: ana ekranda tam ekran bir oyun, video ya da sunum öndeyken ada kendini gizler. **Ctrl+Alt+G**, tepsi menüsü ya da Hızlı ayarlar'dan elle de açılır. Bildirim sesleri ve mesajları ertelenir, mod kapanınca özet gelir; sistem izleme kaynak harcamamak için durur.
 - **Notlar** ve **hatırlatıcılar**: `10dk çay`, `18:30 toplantı`, `yarın 09:00 dişçi`.
 - **Görünüm**: 6 tema, vurgu rengi, opaklık. **Dil**: Türkçe / English, anında değişir.
 
@@ -66,7 +70,7 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 
 ### Kurulum dosyası (önerilen)
 
-**`installer_yap.bat`** dosyasını çalıştır. Python paketlerini kurar, `Mercan.exe`'yi oluşturur, Inno Setup yoksa winget ile kurar ve **`dist\Mercan-Setup-0.4.0.exe`** üretir.
+**`installer_yap.bat`** dosyasını çalıştır. Python paketlerini kurar, `Mercan.exe`'yi oluşturur, Inno Setup yoksa winget ile kurar ve **`dist\Mercan-Setup-0.5.0.exe`** üretir.
 
 - Yönetici izni istemez (`%LOCALAPPDATA%\Programs\Mercan` içine kurar)
 - Başlat menüsü kısayolu, isteğe bağlı masaüstü kısayolu ve "Windows açılınca başlat"
@@ -86,6 +90,7 @@ Depoyu GitHub'a yüklersen `.github/workflows/build.yml` her push'ta Setup.exe'y
 | Hapın üzerine gel | Panel açılır, fare çıkınca kapanır |
 | **Alt+Space** | Aramayı açar/kapatır (alınmışsa Ctrl+Alt+Space) |
 | **Ctrl+Alt+S** | Alan seçerek ekran görüntüsü (alınmışsa Alt+Shift+S) |
+| **Ctrl+Alt+G** | Oyun modunu açar/kapatır (alınmışsa Alt+Shift+G) |
 | EN / TR düğmesi | Dili anında değiştirir |
 | Hapa dosya sürükle | Dosya rafına ekler |
 | 📌 | Paneli açık tutar |

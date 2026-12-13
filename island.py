@@ -16,15 +16,15 @@ PILL_W, PILL_H = 340, 36
 PEEK_W = 440
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
-TAB_H = {"music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
-         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 360}
+TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
+         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 400}
 
 
 def panel_h(tab):
     return TAB_H.get(tab, 360)
 TOP_GAP = 6
 
-TABS = ["music", "search", "ai", "weather", "system", "capture", "clipboard", "shelf", "quick",
+TABS = ["music", "search", "ai", "weather", "system", "timer", "capture", "clipboard", "shelf", "quick",
         "notes", "notifications", "settings"]
 
 
@@ -91,8 +91,9 @@ class PillView(QWidget):
         p.drawText(QRect(r.left(), r.top(), cw, r.height()), Qt.AlignmentFlag.AlignVCenter, ck)
         left = r.left() + cw + 12
 
-        # sag: hava + muzik cubuklari
+        # sag: zamanlayici + hava + muzik cubuklari
         right = r.right()
+        tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
         if self.weather:
             p.setFont(theme.ui_font(12, bold=True))
             tw = QFontMetrics(p.font()).horizontalAdvance(self.weather[2])
@@ -100,6 +101,16 @@ class PillView(QWidget):
             p.drawText(QRect(right - tw, r.top(), tw, r.height()), Qt.AlignmentFlag.AlignVCenter, self.weather[2])
             draw_weather(p, QRectF(right - tw - 22, cy - 10, 20, 20), self.weather[0], self.weather[1])
             right -= tw + 30
+        if tt:
+            p.setFont(theme.ui_font(12, bold=True))
+            tw = QFontMetrics(p.font()).horizontalAdvance(tt)
+            box = QRectF(right - tw - 16, cy - 11, tw + 16, 22)
+            pp = QPainterPath()
+            pp.addRoundedRect(box, 11, 11)
+            p.fillPath(pp, QColor(theme.ACCENT))
+            p.setPen(QColor(theme.on_accent()))
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, tt)
+            right -= tw + 24
         if self.playing:
             bx = right - 14
             for i in range(4):
@@ -141,7 +152,7 @@ class PanelView(QWidget):
         self.date = QLabel(self)
         self.date.setFont(theme.ui_font(11))
         self.date.setStyleSheet(f"color: {theme.MUTED};")
-        self.date.setFixedWidth(150)
+        self.date.setFixedWidth(140)
         self._date_t = QTimer(self, interval=30_000, timeout=self._update_date)
         self._date_t.start()
         self._update_date()
@@ -319,6 +330,9 @@ class Island(QWidget):
         if self.expanded and not self.panel.isVisible():
             self.panel.show()
             self.panel.on_shown()
+        game = getattr(self.ctx, "game", None)
+        if not self.expanded and game is not None and game.active and not self._peeking:
+            self.hide()
         self.update()
 
     def fit_tab(self):
@@ -359,7 +373,43 @@ class Island(QWidget):
             self.panel.hide()
         self.pill.update()
 
+    def on_game_mode(self, active, reason):
+        mon = self.ctx.sysmon._t
+        if active:
+            mon.stop()
+            if reason == "manual" and self.isVisible():
+                # once kisa bir mesaj goster, sonra gizlen
+                self.collapse(force=True)
+                self._peeking = True
+                self.pill.set_peek(t("game.on"))
+                self._animate(self._rect(PEEK_W, PILL_H))
+                QTimer.singleShot(2200, self._hide_for_game)
+            else:
+                self.collapse(force=True)
+                self.hide()
+        else:
+            mon.start()
+            self._peeking = False
+            self.pill.set_peek(None)
+            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.show()
+            n = self.ctx.game.take_missed()
+            if n:
+                QTimer.singleShot(400, lambda: self.peek(t("game.missed", n=n)))
+            elif reason == "" and self.ctx.game.manual is False:
+                pass
+
+    def _hide_for_game(self):
+        if self.ctx.game.active and not self.expanded:
+            self._peeking = False
+            self.pill.set_peek(None)
+            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.hide()
+
     def toggle_search(self):
+        if not self.isVisible():
+            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.show()
         if self.expanded and self.panel.current == "search":
             self.collapse(force=True)
             return
@@ -369,13 +419,20 @@ class Island(QWidget):
         QTimer.singleShot(260, self.panel.pages["search"].focus_input)
 
     def open_panel(self, tab=None):
+        if not self.isVisible():
+            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.show()
         self.expand(tab)
         self.raise_()
         self.activateWindow()
 
     # ------------------------------------------------------------ kisa bildirim
     def peek(self, text):
-        if self.expanded:
+        game = getattr(self.ctx, "game", None)
+        if game is not None and game.active and SETTINGS.data.get("game_quiet", True):
+            game.note_missed()
+            return
+        if self.expanded or not self.isVisible():
             return
         self._peeking = True
         self.pill.set_peek(text)

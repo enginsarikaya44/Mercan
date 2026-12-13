@@ -106,6 +106,15 @@ class SettingsPage(QWidget):
         self.pill_lyr.toggled.connect(self._pill_lyrics)
         left.addWidget(self.pill_lyr)
 
+        self.auto_fs = QCheckBox(t("settings.auto_fs"))
+        self.auto_fs.setChecked(bool(SETTINGS.data.get("auto_fullscreen", True)))
+        self.auto_fs.toggled.connect(lambda v: self._flag("auto_fullscreen", v))
+        left.addWidget(self.auto_fs)
+        self.quiet = QCheckBox(t("settings.game_quiet"))
+        self.quiet.setChecked(bool(SETTINGS.data.get("game_quiet", True)))
+        self.quiet.toggled.connect(lambda v: self._flag("game_quiet", v))
+        left.addWidget(self.quiet)
+
         row = QHBoxLayout()
         row.addWidget(QLabel(t("settings.hover")))
         self.hover = QSlider(Qt.Orientation.Horizontal)
@@ -187,6 +196,8 @@ class SettingsPage(QWidget):
             lines.append(t("settings.hotkey", k=self.ctx.hotkey_name))
         if getattr(self.ctx, "capture_hotkey", None):
             lines.append(f"{self.ctx.capture_hotkey}  — {t('tab.capture')}")
+        if getattr(self.ctx, "game_hotkey", None):
+            lines.append(f"{self.ctx.game_hotkey}  — {t('game.title')}")
         self.hotkey.setText("\n".join(lines))
 
     def _restyle(self):
@@ -230,6 +241,10 @@ class SettingsPage(QWidget):
         SETTINGS.save()
         if self.ctx.weather.data:
             self.ctx.weather.updated.emit(self.ctx.weather.data)
+
+    def _flag(self, key, v):
+        SETTINGS.data[key] = v
+        SETTINGS.save()
 
     def _pill_lyrics(self, v):
         SETTINGS.data["pill_lyrics"] = v
