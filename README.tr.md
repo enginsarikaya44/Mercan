@@ -1,0 +1,105 @@
+<p align="center">
+  <img src="assets/mercan.png" width="128" alt="Mercan logosu">
+</p>
+
+<h1 align="center">Mercan</h1>
+
+<p align="center">
+  <b>Müzik, hava durumu, pano ve yapay zekâ; hepsi ekranının üstündeki küçük adada.</b><br>
+  Windows 11 için dinamik ada · Ücretsiz · Türkçe / English
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>Türkçe</b>
+</p>
+
+<p align="center">
+  <img src="docs/banner_tr.png" alt="Mercan tanıtım görseli">
+</p>
+
+## Tanıtım videosu
+
+<p align="center">
+  <a href="docs/mercan-tr.mp4"><img src="docs/mercan-tr.gif" width="720" alt="Mercan tanıtım videosu"></a><br>
+  <sub>Yüksek kaliteli MP4 için görsele tıkla.</sub>
+</p>
+
+## Nedir?
+
+Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, hava durumu; müzik çalarken o anki şarkı sözü. Fareyi üzerine getirince panele dönüşür, uzaklaşınca küçülür. Panel her sekmede yalnızca içeriği kadar yer kaplar.
+
+## Ekran görüntüleri
+
+| Müzik ve şarkı sözleri | Hava durumu |
+|---|---|
+| ![Müzik](docs/screenshots/tr_music.png) | ![Hava durumu](docs/screenshots/tr_weather.png) |
+| **Sistem (CPU / GPU / bellek)** | **Yapay zekâ** |
+| ![Sistem](docs/screenshots/tr_system.png) | ![Yapay zekâ](docs/screenshots/tr_ai.png) |
+| **Pano geçmişi** | **Dosya rafı** |
+| ![Pano](docs/screenshots/tr_clipboard.png) | ![Raf](docs/screenshots/tr_shelf.png) |
+| **Hızlı ayarlar** | **Ekran görüntüsü** |
+| ![Hızlı ayarlar](docs/screenshots/tr_quick.png) | ![Ekran görüntüsü](docs/screenshots/tr_capture.png) |
+| **Hatırlatıcılar** | **Arama** |
+| ![Bildirimler](docs/screenshots/tr_notifications.png) | ![Arama](docs/screenshots/tr_search.png) |
+| **Notlar** | **Ayarlar ve görünüm** |
+| ![Notlar](docs/screenshots/tr_notes.png) | ![Ayarlar](docs/screenshots/tr_settings.png) |
+
+**Temalar:** Mercan, Okyanus, Orman, Gün batımı, Gece ve Açık. Üstüne istediğin vurgu rengi.
+
+![Temalar](docs/screenshots/tr_themes.png)
+
+## Özellikler
+
+- **Müzik**: Spotify, YouTube, tarayıcı; ne çalıyorsa kapak, başlık, oynat/duraklat, ileri/geri, sarılabilen ilerleme çubuğu, ses. **Senkronize şarkı sözleri** (LRCLIB): o anki satır panelde ve istersen hapta.
+- **Ara** (Alt+Space): uygulamalar, Windows ayarları, dosyalar; `12*(3+4)` gibi hesaplar.
+- **Yapay zekâ**: ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, DeepSeek, Meta AI, Mistral, Qwen, Kimi, NotebookLM, Poe, HuggingChat; sitelerin kendi logolarıyla. Soru yazarsan destekleyen sitelerde doğrudan açılır.
+- **Hava durumu**: konumuna göre ya da aradığın şehir için anlık durum, 8 saatlik ve 7 günlük tahmin, °C/°F (Open-Meteo).
+- **Sistem**: İşlemci, ekran kartı ve bellek canlı grafiklerle; disk, ağ hızı, açık kalma süresi. NVIDIA'da GPU sıcaklığı ve VRAM.
+- **Ekran görüntüsü** (Ctrl+Alt+S): alan seç, tam ekran, etkin pencere, 3 sn gecikmeli. PNG kaydeder ve panoya kopyalar.
+- **Pano geçmişi**: son 200 metin, bağlantı, görsel, dosya; sabitleme ve arama. Şifre yöneticilerinin gizli kopyaları kaydedilmez.
+- **Dosya rafı**: dosyaları hapa sürükle bırak, sonra istediğin yere sürükleyip çıkar.
+- **Hızlı ayarlar**: ses, parlaklık, pil, Wi-Fi, Bluetooth, kilitle, Görev Yöneticisi ve daha fazlası.
+- **Notlar** ve **hatırlatıcılar**: `10dk çay`, `18:30 toplantı`, `yarın 09:00 dişçi`.
+- **Görünüm**: 6 tema, vurgu rengi, opaklık. **Dil**: Türkçe / English, anında değişir.
+
+## Kurulum
+
+### Kurulum dosyası (önerilen)
+
+**`installer_yap.bat`** dosyasını çalıştır. Python paketlerini kurar, `Mercan.exe`'yi oluşturur, Inno Setup yoksa winget ile kurar ve **`dist\Mercan-Setup-0.4.0.exe`** üretir.
+
+- Yönetici izni istemez (`%LOCALAPPDATA%\Programs\Mercan` içine kurar)
+- Başlat menüsü kısayolu, isteğe bağlı masaüstü kısayolu ve "Windows açılınca başlat"
+- Türkçe / İngilizce kurulum ekranı; Ayarlar > Uygulamalar'dan kaldırılır
+
+Depoyu GitHub'a yüklersen `.github/workflows/build.yml` her push'ta Setup.exe'yi Actions sekmesinde otomatik üretir.
+
+### Python ile çalıştırma
+
+1. Python 3.10+ kur (python.org, kurarken "Add to PATH" işaretli).
+2. **`kur_ve_calistir.bat`** dosyasına çift tıkla.
+
+## Kısayollar
+
+| | |
+|---|---|
+| Hapın üzerine gel | Panel açılır, fare çıkınca kapanır |
+| **Alt+Space** | Aramayı açar/kapatır (alınmışsa Ctrl+Alt+Space) |
+| **Ctrl+Alt+S** | Alan seçerek ekran görüntüsü (alınmışsa Alt+Shift+S) |
+| EN / TR düğmesi | Dili anında değiştirir |
+| Hapa dosya sürükle | Dosya rafına ekler |
+| 📌 | Paneli açık tutar |
+| Esc | Paneli kapatır |
+
+## Bilinen sınırlar
+
+- Diğer uygulamaların Windows bildirimleri okunamıyor (Windows buna yalnızca Store paketli uygulamalarda izin veriyor). Bildirimler sekmesi Mercan'ın kendi hatırlatıcılarını gösterir.
+- Parlaklık dizüstü ekranlarda çalışır; masaüstü monitörde DDC/CI desteği gerekir.
+- Uçak modu, gece ışığı ve enerji tasarrufu ilgili Windows ayar sayfasını açar.
+- GPU sıcaklığı yalnızca NVIDIA kartlarda (nvidia-smi) görünür.
+
+Veriler: `%APPDATA%\Mercan` (ayarlar, pano, notlar, hatırlatıcılar, `error.log`).
+
+## Teşekkürler
+
+Hava durumu: [Open-Meteo](https://open-meteo.com) · Şarkı sözleri: [LRCLIB](https://lrclib.net) · Arayüz: PyQt6
