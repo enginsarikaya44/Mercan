@@ -9,8 +9,18 @@ IS_WIN = sys.platform == "win32"
 
 
 def _data_dir() -> Path:
-    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    p = Path(base) / APP_NAME
+    base = Path(os.environ.get("APPDATA") or str(Path.home() / ".config"))
+    p = base / APP_NAME
+    if not p.exists():
+        # Coralline / PixaAda olarak kaydedilmis ayar ve notlari tasi
+        for old in ("Coralline", "PixaAda"):
+            if (base / old).is_dir():
+                import shutil
+                try:
+                    shutil.copytree(base / old, p)
+                except Exception:
+                    pass
+                break
     p.mkdir(parents=True, exist_ok=True)
     return p
 

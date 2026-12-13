@@ -101,6 +101,11 @@ class SettingsPage(QWidget):
         self.auto.toggled.connect(self._auto)
         left.addWidget(self.auto)
 
+        self.pill_lyr = QCheckBox(t("settings.pill_lyrics"))
+        self.pill_lyr.setChecked(bool(SETTINGS.data.get("pill_lyrics", True)))
+        self.pill_lyr.toggled.connect(self._pill_lyrics)
+        left.addWidget(self.pill_lyr)
+
         row = QHBoxLayout()
         row.addWidget(QLabel(t("settings.hover")))
         self.hover = QSlider(Qt.Orientation.Horizontal)
@@ -225,6 +230,10 @@ class SettingsPage(QWidget):
         SETTINGS.save()
         if self.ctx.weather.data:
             self.ctx.weather.updated.emit(self.ctx.weather.data)
+
+    def _pill_lyrics(self, v):
+        SETTINGS.data["pill_lyrics"] = v
+        SETTINGS.save()
 
     def _auto(self, v):
         SETTINGS.data["autostart"] = v

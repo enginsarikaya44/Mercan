@@ -31,6 +31,7 @@ class WinRTWorker(QObject):
     def __init__(self):
         super().__init__()
         self.available = False
+        self.last = None
         self.loop = None
         self._manager = None
         self._last_key = None
@@ -83,7 +84,8 @@ class WinRTWorker(QObject):
         if s is None:
             if self._last_key is not None:
                 self._last_key = None
-                self.media_changed.emit({"active": False})
+                self.last = {"active": False}
+                self.media_changed.emit(self.last)
             return
         props = await s.try_get_media_properties_async()
         info = s.get_playback_info()
@@ -105,10 +107,12 @@ class WinRTWorker(QObject):
         title = props.title or ""
         artist = props.artist or props.album_artist or ""
         app = (s.source_app_user_model_id or "").split("!")[-1].replace(".exe", "")
-        self.media_changed.emit({
+        self.last = {
             "active": True, "title": title, "artist": artist, "app": app,
+            "album": getattr(props, "album_title", "") or "",
             "playing": playing, "position": pos, "duration": end,
-        })
+        }
+        self.media_changed.emit(self.last)
         key = (title, artist)
         if key != self._last_key:
             self._last_key = key

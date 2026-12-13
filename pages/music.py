@@ -1,12 +1,14 @@
-from PyQt6.QtCore import Qt, QRectF, QTimer
-from PyQt6.QtGui import QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QImage
-from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton, QSlider)
+import time
+
+from PyQt6.QtCore import Qt, QRectF, QPointF, QTimer, QSize
+from PyQt6.QtGui import QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QImage, QPolygonF
+from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QSlider, QAbstractButton)
 
 from .. import theme, system
 from ..i18n import t
 from . import muted
 
-COVER = 150
+COVER = 128
 
 
 def fmt(sec):
@@ -42,92 +44,172 @@ class Cover(QWidget):
             g.setColorAt(0, QColor(theme.ACCENT_2))
             g.setColorAt(1, QColor(theme.ACCENT))
             p.fillRect(r, g)
-            p.setPen(QColor(255, 255, 255, 200))
-            p.setFont(theme.icon_font(46))
+            p.setPen(QColor(255, 255, 255, 210))
+            p.setFont(theme.icon_font(40))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, theme.glyph("music"))
+
+
+class MediaButton(QAbstractButton):
+    """Dolu, cizilmis medya ikonlari: prev / play / pause / next."""
+
+    def __init__(self, kind, size=34):
+        super().__init__()
+        self.kind = kind
+        self.setFixedSize(size, size)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._hover = False
+
+    def set_kind(self, kind):
+        if kind != self.kind:
+            self.kind = kind
+            self.update()
+
+    def enterEvent(self, e):
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self.update()
+
+    def sizeHint(self):
+        return self.size()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        if self._hover or self.isDown():
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(theme.ovc(60 if self.isDown() else 32))
+            p.drawEllipse(QRectF(0, 0, w, h))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(theme.TEXT))
+        cx, cy = w / 2, h / 2
+        s = h * 0.42  # ikon boyu
+
+        def tri(x0, x1, y_half):
+            return QPolygonF([QPointF(x0, cy - y_half), QPointF(x1, cy), QPointF(x0, cy + y_half)])
+
+        if self.kind == "play":
+            path = QPainterPath()
+            path.addPolygon(tri(cx - s * 0.38, cx + s * 0.55, s * 0.55))
+            p.drawPath(path)
+        elif self.kind == "pause":
+            bw, bh = s * 0.3, s * 1.05
+            p.drawRoundedRect(QRectF(cx - bw * 1.45, cy - bh / 2, bw, bh), bw * 0.35, bw * 0.35)
+            p.drawRoundedRect(QRectF(cx + bw * 0.45, cy - bh / 2, bw, bh), bw * 0.35, bw * 0.35)
+        elif self.kind in ("next", "prev"):
+            sgn = 1 if self.kind == "next" else -1
+            half = s * 0.42
+            for off in (-s * 0.42, 0):
+                x0 = cx + sgn * (off)
+                x1 = cx + sgn * (off + s * 0.55)
+                p.drawPolygon(tri(x0, x1, half))
 
 
 class MusicPage(QWidget):
     def __init__(self, ctx, panel):
         super().__init__()
         self.ctx = ctx
+        self.lyr = None
+        self.pos = 0.0
+        self.pos_ts = time.time()
+        self.playing = False
         self.duration = 0
         root = QHBoxLayout(self)
-        root.setContentsMargins(8, 8, 8, 4)
-        root.setSpacing(22)
+        root.setContentsMargins(8, 6, 8, 0)
+        root.setSpacing(20)
 
         self.cover = Cover()
         root.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignTop)
 
         col = QVBoxLayout()
-        col.setSpacing(6)
+        col.setSpacing(4)
+
+        # ust satir: baslik/sanatci  |  kontroller
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        info = QVBoxLayout()
+        info.setSpacing(1)
         self.title = QLabel(t("music.nothing"))
-        self.title.setFont(theme.ui_font(19, bold=True))
+        self.title.setFont(theme.ui_font(17, bold=True))
         self.artist = QLabel(t("music.hint"))
-        self.artist.setFont(theme.ui_font(13))
+        self.artist.setFont(theme.ui_font(12))
         self.artist.setStyleSheet(f"color: {theme.ACCENT_2};")
-        self.artist.setWordWrap(True)
+        info.addWidget(self.title)
+        info.addWidget(self.artist)
+        top.addLayout(info, 1)
+        self.prev = MediaButton("prev", 34)
+        self.play = MediaButton("play", 42)
+        self.next = MediaButton("next", 34)
+        self.prev.clicked.connect(lambda: self._cmd("prev"))
+        self.play.clicked.connect(lambda: self._cmd("toggle"))
+        self.next.clicked.connect(lambda: self._cmd("next"))
+        for b in (self.prev, self.play, self.next):
+            top.addWidget(b, 0, Qt.AlignmentFlag.AlignVCenter)
+        col.addLayout(top)
+
+        # ses: kontrollerin altinda, kisa
+        vol = QHBoxLayout()
+        vol.setSpacing(6)
         self.source = muted("", 11)
-        col.addWidget(self.title)
-        col.addWidget(self.artist)
-        col.addWidget(self.source)
-        col.addSpacing(6)
+        vol.addWidget(self.source, 1)
+        self.mute_b = MuteButton()
+        self.mute_b.clicked.connect(self._toggle_mute)
+        vol.addWidget(self.mute_b)
+        self.vol = QSlider(Qt.Orientation.Horizontal)
+        self.vol.setRange(0, 100)
+        self.vol.setFixedWidth(120)
+        self.vol.valueChanged.connect(self._vol_changed)
+        vol.addWidget(self.vol)
+        self.vol_l = muted("", 11)
+        self.vol_l.setFixedWidth(32)
+        vol.addWidget(self.vol_l)
+        col.addLayout(vol)
+        col.addSpacing(2)
 
-        ctr = QHBoxLayout()
-        ctr.setSpacing(10)
-        self.prev = self._btn("prev", 22, lambda: ctx.worker.media("prev"))
-        self.play = self._btn("play", 28, lambda: ctx.worker.media("toggle"))
-        self.play.setFixedSize(54, 54)
-        self.play.setStyleSheet(f"QToolButton{{background: {theme.ov(40)}; border-radius: 27px;}}"
-                                f"QToolButton:hover{{background: {theme.ov(70)};}}")
-        self.next = self._btn("next", 22, lambda: ctx.worker.media("next"))
-        ctr.addWidget(self.prev)
-        ctr.addWidget(self.play)
-        ctr.addWidget(self.next)
-        ctr.addStretch(1)
-        col.addLayout(ctr)
-
+        # ilerleme
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 0)
-        self.seek.sliderReleased.connect(lambda: ctx.worker.media("seek", self.seek.value()))
+        self.seek.sliderReleased.connect(self._seek)
         col.addWidget(self.seek)
         tl = QHBoxLayout()
         self.pos_l = muted("0:00", 11)
-        self.dur_l = muted("0:00", 11)
+        self.dur_l = muted("", 11)
         tl.addWidget(self.pos_l)
         tl.addStretch(1)
         tl.addWidget(self.dur_l)
         col.addLayout(tl)
-        col.addSpacing(4)
 
-        vol = QHBoxLayout()
-        self.mute_b = self._btn("volume", 15, self._toggle_mute)
-        self.vol = QSlider(Qt.Orientation.Horizontal)
-        self.vol.setRange(0, 100)
-        self.vol.valueChanged.connect(self._vol_changed)
-        self.vol_l = muted("", 11)
-        self.vol_l.setFixedWidth(36)
-        vol.addWidget(self.mute_b)
-        vol.addWidget(self.vol, 1)
-        vol.addWidget(self.vol_l)
-        col.addLayout(vol)
+        # sarki sozleri
+        self.line1 = QLabel("")
+        self.line1.setFont(theme.ui_font(15, bold=True))
+        self.line1.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.line2 = QLabel("")
+        self.line2.setFont(theme.ui_font(12))
+        self.line2.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.line2.setProperty("muted", True)
+        for lb in (self.line1, self.line2):
+            lb.setFixedHeight(22)
+        col.addSpacing(2)
+        col.addWidget(self.line1)
+        col.addWidget(self.line2)
         col.addStretch(1)
         root.addLayout(col, 1)
 
         self._setting_vol = False
         ctx.worker.media_changed.connect(self._media)
         ctx.worker.cover_changed.connect(self.cover.set_image)
+        ctx.lyrics.ready.connect(self._lyrics_ready)
         self._poll = QTimer(self, interval=2500, timeout=self._sync_volume)
+        self._tick = QTimer(self, interval=200, timeout=self._advance)
+        self._tick.start()
+        last = getattr(ctx.worker, "last", None)
+        if last:
+            self._media(last)
 
-    def _btn(self, g, px, fn):
-        b = QToolButton()
-        b.setText(theme.glyph(g))
-        b.setFont(theme.icon_font(px))
-        b.setFixedSize(42, 42)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.clicked.connect(fn)
-        return b
-
+    # ------------------------------------------------------------
     def on_shown(self):
         self._sync_volume()
         self._poll.start()
@@ -135,6 +217,18 @@ class MusicPage(QWidget):
     def hideEvent(self, e):
         self._poll.stop()
         super().hideEvent(e)
+
+    def _cmd(self, name):
+        if name == "toggle":
+            self.playing = not self.playing
+            self.play.set_kind("pause" if self.playing else "play")
+        self.ctx.worker.media(name)
+
+    def _seek(self):
+        self.pos = float(self.seek.value())
+        self.pos_ts = time.time()
+        self.ctx.worker.media("seek", self.seek.value())
+        self._advance()
 
     def _sync_volume(self):
         v = system.get_volume()
@@ -144,8 +238,7 @@ class MusicPage(QWidget):
             self.vol.setValue(v)
             self._setting_vol = False
             self.vol_l.setText(f"{v}%")
-        m = system.get_mute()
-        self.mute_b.setText(theme.glyph("mute" if m else "volume"))
+        self.mute_b.set_muted(system.get_mute())
 
     def _vol_changed(self, v):
         self.vol_l.setText(f"{v}%")
@@ -156,32 +249,103 @@ class MusicPage(QWidget):
         system.set_mute(not system.get_mute())
         self._sync_volume()
 
+    # ------------------------------------------------------------
     def _media(self, m):
         if not m.get("active"):
             self.title.setText(t("music.nothing"))
             self.artist.setText(t("music.hint"))
             self.source.setText("")
-            self.play.setText(theme.glyph("play"))
+            self.play.set_kind("play")
+            self.playing = False
+            self.duration = 0
             self.seek.setRange(0, 0)
             self.pos_l.setText("0:00")
-            self.dur_l.setText("0:00")
+            self.dur_l.setText("")
             self.cover.set_image(b"")
+            self.line1.setText("")
+            self.line2.setText("")
             return
         fm = self.title.fontMetrics()
-        self.title.setText(fm.elidedText(m.get("title") or "—", Qt.TextElideMode.ElideRight, 440))
+        self.title.setText(fm.elidedText(m.get("title") or "—", Qt.TextElideMode.ElideRight, 330))
         self.title.setToolTip(m.get("title") or "")
-        self.artist.setText(m.get("artist") or t("music.unknown_artist"))
+        afm = self.artist.fontMetrics()
+        self.artist.setText(afm.elidedText(m.get("artist") or t("music.unknown_artist"),
+                                           Qt.TextElideMode.ElideRight, 330))
         self.source.setText(m.get("app") or "")
-        self.play.setText(theme.glyph("pause" if m.get("playing") else "play"))
-        dur = int(m.get("duration") or 0)
-        pos = int(m.get("position") or 0)
-        if dur > 0:
-            self.seek.setRange(0, dur)
+        self.playing = bool(m.get("playing"))
+        self.play.set_kind("pause" if self.playing else "play")
+        self.duration = int(m.get("duration") or 0)
+        if not self.seek.isSliderDown():
+            self.pos = float(m.get("position") or 0)
+            self.pos_ts = time.time()
+        self.ctx.lyrics.request(m.get("title") or "", m.get("artist") or "", m.get("album") or "", self.duration)
+        if self.ctx.lyrics.current is not None and self.lyr is not self.ctx.lyrics.current:
+            self._lyrics_ready(self.ctx.lyrics.key, self.ctx.lyrics.current)
+        elif self.ctx.lyrics.current is None:
+            self.lyr = None
+            self.line1.setText("")
+            self.line2.setText("")
+        self._advance()
+
+    def _lyrics_ready(self, key, lyr):
+        self.lyr = lyr
+        if not lyr.synced:
+            if lyr.instrumental:
+                self.line1.setText("♪  " + t("music.instrumental"))
+                self.line2.setText("")
+            elif lyr.plain:
+                self.line1.setText(lyr.plain[0])
+                self.line2.setText(t("music.not_synced"))
+            else:
+                self.line1.setText("")
+                self.line2.setText(t("music.no_lyrics"))
+        self._advance()
+
+    def _advance(self):
+        pos = self.pos + (time.time() - self.pos_ts if self.playing else 0)
+        if self.duration > 0:
+            pos = min(pos, self.duration)
+            self.seek.setRange(0, self.duration)
             if not self.seek.isSliderDown():
-                self.seek.setValue(pos)
+                self.seek.setValue(int(pos))
             self.pos_l.setText(fmt(pos))
-            self.dur_l.setText("-" + fmt(dur - pos))
-        else:
-            self.seek.setRange(0, 0)
-            self.pos_l.setText("")
-            self.dur_l.setText("")
+            self.dur_l.setText("-" + fmt(self.duration - pos))
+        lyr = self.lyr
+        if lyr and lyr.synced:
+            i = lyr.index_at(pos)
+            cur = lyr.lines[i][1] if i >= 0 else ""
+            nxt = lyr.lines[i + 1][1] if i + 1 < len(lyr.lines) else ""
+            if i < 0:
+                cur, nxt = "♪", lyr.lines[0][1]
+            w = max(200, self.line1.width() - 8)
+            self.line1.setText(self.line1.fontMetrics().elidedText(cur or "♪", Qt.TextElideMode.ElideRight, w))
+            self.line2.setText(self.line2.fontMetrics().elidedText(nxt, Qt.TextElideMode.ElideRight, w))
+        # hapa gonder
+        cur_line = ""
+        if lyr and lyr.synced:
+            i = lyr.index_at(pos)
+            cur_line = lyr.lines[i][1] if i >= 0 else ""
+        self.ctx.current_lyric = cur_line
+
+
+class MuteButton(QAbstractButton):
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(22, 22)
+        self.muted = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(t("quick.mute"))
+
+    def set_muted(self, m):
+        self.muted = m
+        self.update()
+
+    def sizeHint(self):
+        return QSize(22, 22)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QColor(theme.MUTED))
+        p.setFont(theme.icon_font(13))
+        p.drawText(QRectF(self.rect()), Qt.AlignmentFlag.AlignCenter, theme.glyph("mute" if self.muted else "volume"))

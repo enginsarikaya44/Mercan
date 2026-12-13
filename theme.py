@@ -74,7 +74,7 @@ GLYPHS = {
     "nightlight": (0xE708, "☾"), "energy": (0xE83F, "▭"), "pin": (0xE718, "📌"),
     "pinned": (0xE840, "📌"), "delete": (0xE74D, "✕"), "copy": (0xE8C8, "⧉"),
     "add": (0xE710, "+"), "link": (0xE71B, "🔗"), "image": (0xEB9F, "▣"),
-    "doc": (0xE8A5, "▯"), "folder": (0xE8B7, "▭"), "app": (0xE71D, "▦"),
+    "doc": (0xE8A5, "≡"), "folder": (0xE8B7, "▭"), "app": (0xE71D, "▦"),
     "timer": (0xE916, "⏱"), "calc": (0xE8EF, "="), "web": (0xE774, "🌐"),
     "drag": (0xE7C2, "⇲"), "system": (0xE9D2, "▲"), "capture": (0xE722, "⧉"), "clear": (0xE894, "⌫"),
 }

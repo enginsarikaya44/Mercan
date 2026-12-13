@@ -16,7 +16,7 @@ PILL_W, PILL_H = 340, 36
 PEEK_W = 440
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
-TAB_H = {"music": 290, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
+TAB_H = {"music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
          "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 360}
 
 
@@ -110,6 +110,8 @@ class PillView(QWidget):
         # orta: bildirim > sarki > gun ve tarih
         if self.peek:
             text, col, bold = self.peek, theme.ACCENT_2, True
+        elif self.playing and SETTINGS.data.get("pill_lyrics", True) and getattr(self.ctx, "current_lyric", ""):
+            text, col, bold = self.ctx.current_lyric, theme.TEXT, False
         elif self.title and self.playing:
             text, col, bold = self.title, theme.MUTED, False
         else:
