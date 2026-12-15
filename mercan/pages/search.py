@@ -10,7 +10,7 @@ from ..search_index import calc
 from . import muted
 
 KIND_GLYPH = {"app": "app", "setting": "settings", "file": "doc", "folder": "folder",
-              "calc": "calc", "web": "web"}
+              "calc": "calc", "web": "web", "conv": "calc"}
 
 
 class SearchPage(QWidget):
@@ -36,6 +36,7 @@ class SearchPage(QWidget):
         self.status = muted("", 11)
         lay.addWidget(self.status)
         self._t = QTimer(self, singleShot=True, interval=90, timeout=self._refresh)
+        ctx.converter.rates_ready.connect(self._refresh)
 
     def focus_input(self):
         self.input.setFocus()
@@ -73,6 +74,14 @@ class SearchPage(QWidget):
         r = calc(q)
         if r is not None:
             self._add("calc", f"= {r}", t("search.calc"), r)
+        cv = self.ctx.converter.query(q)
+        if cv:
+            text, value, note = cv
+            if note == "loading":
+                self._add("conv", text, t("conv.rates_loading"), "")
+            else:
+                sub = t("search.calc") if note == "unit" else f"{note}  ·  {t('search.calc')}"
+                self._add("conv", text, sub, value)
         names = {"app": t("search.app"), "setting": t("search.setting"),
                  "file": t("search.file"), "folder": t("search.folder")}
         for e in self.ctx.search.query(q):
@@ -93,7 +102,11 @@ class SearchPage(QWidget):
         kind, payload = item.data(Qt.ItemDataRole.UserRole)
         self.input.clear()
         self.ctx.island.collapse(force=True)
-        if kind == "calc":
+        if kind == "conv":
+            if payload:
+                QGuiApplication.clipboard().setText(payload)
+                self.ctx.island.peek(t("clip.copied"))
+        elif kind == "calc":
             QGuiApplication.clipboard().setText(payload)
             self.ctx.island.peek(t("clip.copied"))
         elif kind == "web":

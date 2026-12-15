@@ -244,6 +244,16 @@ def register_game_hotkey(flt, hwnd, callback):
     return None
 
 
+def register_ai_hotkey(flt, hwnd, callback):
+    """Adadan sor: Ctrl+Alt+A, alinmissa Alt+Shift+A."""
+    vk_a = 0x41
+    if flt.register(hwnd, MOD_CONTROL | MOD_ALT, vk_a, callback):
+        return "Ctrl+Alt+A"
+    if flt.register(hwnd, MOD_ALT | MOD_SHIFT, vk_a, callback):
+        return "Alt+Shift+A"
+    return None
+
+
 def register_search_hotkey(flt, hwnd, callback):
     """Alt+Space dener, alinmissa Ctrl+Alt+Space. Kullanilan kisayolu dondurur."""
     if flt.register(hwnd, MOD_ALT, VK_SPACE, callback):

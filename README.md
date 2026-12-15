@@ -55,18 +55,22 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 ## Features
 
 - **Music**: whatever is playing in Spotify, YouTube or your browser: cover, title, play/pause, skip, a seekable progress bar and volume. **Synced lyrics** (LRCLIB): the current line in the panel and, optionally, in the pill.
-- **Search** (Alt+Space): apps, Windows settings and files, plus quick maths like `12*(3+4)`.
-- **AI**: ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, DeepSeek, Meta AI, Mistral, Qwen, Kimi, NotebookLM, Poe and HuggingChat, with each site's own logo. Type a question first and supported sites open with it.
-- **Weather**: current conditions plus 8-hour and 7-day forecasts for your location or any city, °C/°F (Open-Meteo).
+- **Search** (Alt+Space): apps, Windows settings and files, plus quick maths like `12*(3+4)`. It also converts **currencies and units**: `100 usd`, `250 eur to try`, `5 km mi`, `30 c f`, `1 dönüm m2`.
+- **AI**: ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, DeepSeek, Meta AI, Mistral, Qwen, Kimi, NotebookLM, Poe and HuggingChat, with each site's own logo. Type a question first and supported sites open with it. **Ask from the island** (Ctrl+Alt+A): chat with Gemini right in the panel (free API key, set it in Settings > AI). **Translate**: 15 languages, with Gemini when a key is set or free MyMemory otherwise.
+- **Weather**: current conditions plus 8-hour and 7-day forecasts for your location or any city, °C/°F (Open-Meteo). **Weather alerts** warn you before rain, snow, thunderstorms, strong wind and extreme heat or cold.
+- **Calendar & to-do**: a month view with dots on busy days and a task list per day. Write `14:30 Meeting` and you get a reminder at that time.
+- **Water & breaks**: a daily water goal with reminders, and a break reminder after a stretch of uninterrupted screen time (5 minutes idle counts as a break). Quiet at night and in game mode.
 - **System**: live CPU, GPU and memory graphs; disk, network speed and uptime. GPU temperature and VRAM on NVIDIA cards.
 - **Screenshots** (Ctrl+Alt+S): area, full screen, active window or a 3-second delay. Saved as PNG and copied to the clipboard.
 - **Clipboard history**: the last 200 texts, links, images and files, with pinning and search. Copies marked private by password managers are skipped.
-- **File shelf**: drop files on the pill, then drag them out wherever you need them.
+- **File shelf**: drop files on the pill, then drag them out wherever you need them. **Convert** them right there: images to PNG/JPG/WebP/ICO/PDF or half size, video to MP4/GIF/MP3, audio to MP3/WAV/M4A/OGG (FFmpeg, one-click install), Word/PowerPoint/Excel to PDF (needs Microsoft Office).
 - **Quick settings**: volume, brightness, battery, Wi-Fi, Bluetooth, lock, Task Manager and more.
 - **Timer & stopwatch**: presets from 1 minute to 1 hour or any custom time (`7:30`, `12`, `90s`), pause, +1 min; a stopwatch with laps. The countdown also shows in the pill, keeps running after a restart and notifies you when it ends.
 - **Game & full-screen mode**: the island hides itself while a full-screen game, video or presentation is in front on the main display. Turn it on by hand with **Ctrl+Alt+G**, the tray menu or Quick settings. Notification sounds and pop-ups are held and you get a summary afterwards; the system monitor pauses to save resources.
 - **Notes** and **reminders**: `10m tea`, `18:30 meeting`, `tomorrow 09:00 dentist`.
-- **Appearance**: 6 themes, accent colour, opacity and an adjustable pill size (70–160%). **Auto-hide** shrinks the pill into a small black notch attached to the top edge of the screen, showing just the time, music bars or a running timer; hover it and it grows into the panel. A thin-line style is also available. **Language**: English / Türkçe, switches instantly.
+- **Appearance**: 6 themes, accent colour, opacity and an adjustable pill size (70–160%). **Auto-hide** shrinks the pill into a small black notch attached to the top edge of the screen, showing just the time, music bars or a running timer; hover it and it grows into the panel. You choose how it looks when hidden (black notch, a small island in your theme colours, or a thin line) and what hovering does (open the panel straight away, or show the island first and open the panel on click).
+- **Tabs**: reorder them by dragging and switch off the ones you don't use in Settings > Tabs.
+- **Language**: English / Türkçe, switches instantly.
 
 ## Installation
 
@@ -93,6 +97,7 @@ If you push the repository to GitHub, `.github/workflows/build.yml` builds the S
 | **Alt+Space** | Toggle search (Ctrl+Alt+Space if taken) |
 | **Ctrl+Alt+S** | Area screenshot (Alt+Shift+S if taken) |
 | **Ctrl+Alt+G** | Game mode on/off (Alt+Shift+G if taken) |
+| **Ctrl+Alt+A** | Ask AI from the island (Alt+Shift+A if taken) |
 | EN / TR button | Switch language instantly |
 | Drag a file onto the pill | Adds it to the file shelf |
 | 📌 | Keep the panel open |
@@ -109,4 +114,4 @@ Data lives in `%APPDATA%\Mercan` (settings, clipboard, notes, reminders, `error.
 
 ## Credits
 
-Weather: [Open-Meteo](https://open-meteo.com) · Lyrics: [LRCLIB](https://lrclib.net) · UI: PyQt6
+Weather: [Open-Meteo](https://open-meteo.com) · Lyrics: [LRCLIB](https://lrclib.net) · Rates: [ExchangeRate-API](https://www.exchangerate-api.com), [Frankfurter](https://frankfurter.dev) · Translation: [MyMemory](https://mymemory.translated.net), Google Gemini · UI: PyQt6

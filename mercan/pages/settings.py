@@ -1,7 +1,8 @@
-from PyQt6.QtCore import Qt, QTimer, QRectF
+from PyQt6.QtCore import Qt, QTimer, QRectF, QSize
 from PyQt6.QtGui import QColor, QPainter, QLinearGradient, QPainterPath, QPen
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QComboBox, QCheckBox, QSlider,
-                             QLabel, QPushButton, QApplication, QColorDialog, QAbstractButton)
+                             QLabel, QPushButton, QApplication, QColorDialog, QAbstractButton, QButtonGroup,
+                             QStackedWidget, QListWidget, QListWidgetItem, QAbstractItemView, QLineEdit)
 
 from .. import system, theme, __version__
 from ..config import SETTINGS, DATA_DIR, IS_WIN, set_autostart, restart_app
@@ -65,17 +66,36 @@ class ColorDot(QAbstractButton):
 
 
 class SettingsPage(QWidget):
+    SUBS = ("general", "look", "tabs", "ai")
+
     def __init__(self, ctx, panel):
         super().__init__()
         self.ctx = ctx
-        root = QHBoxLayout(self)
-        root.setContentsMargins(10, 4, 10, 0)
-        root.setSpacing(24)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 0, 10, 0)
+        outer.setSpacing(8)
+        chips = QHBoxLayout()
+        self.subgroup = QButtonGroup(self)
+        for i, key in enumerate(("settings.general", "settings.look", "settings.tabs", "settings.ai")):
+            b = QPushButton(t(key))
+            b.setProperty("chip", True)
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, k=i: self._sub(k))
+            self.subgroup.addButton(b, i)
+            chips.addWidget(b)
+        chips.addStretch(1)
+        chips.addWidget(muted(f"Mercan {__version__}", 11))
+        outer.addLayout(chips)
+        self.sub = QStackedWidget()
+        outer.addWidget(self.sub, 1)
 
-        # ---------------------------------------------------------- genel
+        # ========================================================== GENEL
+        gen = QWidget()
+        root = QHBoxLayout(gen)
+        root.setContentsMargins(0, 4, 0, 0)
+        root.setSpacing(24)
         left = QVBoxLayout()
         left.setSpacing(10)
-        left.addWidget(header(f"{t('settings.general')}  ·  Mercan {__version__}"))
         row = QHBoxLayout()
         row.addWidget(QLabel(t("settings.lang")))
         self.lang = QComboBox()
@@ -100,36 +120,22 @@ class SettingsPage(QWidget):
         self.auto.setEnabled(IS_WIN)
         self.auto.toggled.connect(self._auto)
         left.addWidget(self.auto)
-
         self.pill_lyr = QCheckBox(t("settings.pill_lyrics"))
         self.pill_lyr.setChecked(bool(SETTINGS.data.get("pill_lyrics", True)))
         self.pill_lyr.toggled.connect(self._pill_lyrics)
         left.addWidget(self.pill_lyr)
-
         self.auto_fs = QCheckBox(t("settings.auto_fs"))
         self.auto_fs.setChecked(bool(SETTINGS.data.get("auto_fullscreen", True)))
         self.auto_fs.toggled.connect(lambda v: self._flag("auto_fullscreen", v))
         left.addWidget(self.auto_fs)
-        self.autohide = QCheckBox(t("settings.auto_hide"))
-        self.autohide.setChecked(bool(SETTINGS.data.get("auto_hide", False)))
-        self.autohide.toggled.connect(self._autohide)
-        left.addWidget(self.autohide)
-        row = QHBoxLayout()
-        row.setContentsMargins(26, 0, 0, 0)
-        row.addWidget(QLabel(t("settings.hide_style")))
-        self.hstyle = QComboBox()
-        self.hstyle.addItem(t("settings.hide_notch"), "notch")
-        self.hstyle.addItem(t("settings.hide_line"), "line")
-        self.hstyle.setCurrentIndex(0 if SETTINGS.data.get("hide_style", "notch") == "notch" else 1)
-        self.hstyle.currentIndexChanged.connect(self._hide_style)
-        row.addWidget(self.hstyle)
-        row.addStretch(1)
-        left.addLayout(row)
         self.quiet = QCheckBox(t("settings.game_quiet"))
         self.quiet.setChecked(bool(SETTINGS.data.get("game_quiet", True)))
         self.quiet.toggled.connect(lambda v: self._flag("game_quiet", v))
         left.addWidget(self.quiet)
-
+        self.walerts = QCheckBox(t("settings.weather_alerts"))
+        self.walerts.setChecked(bool(SETTINGS.data.get("weather_alerts", True)))
+        self.walerts.toggled.connect(lambda v: self._flag("weather_alerts", v))
+        left.addWidget(self.walerts)
         row = QHBoxLayout()
         row.addWidget(QLabel(t("settings.hover")))
         self.hover = QSlider(Qt.Orientation.Horizontal)
@@ -142,13 +148,12 @@ class SettingsPage(QWidget):
         row.addWidget(self.hover, 1)
         row.addWidget(self.hover_l)
         left.addLayout(row)
+        left.addStretch(1)
+        root.addLayout(left, 1)
 
-        self.hotkey = muted("", 11)
-        left.addWidget(self.hotkey)
-
-        # ---- guncellemeler
-        left.addSpacing(4)
-        left.addWidget(header(t("upd.title")))
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        right.addWidget(header(t("upd.title")))
         urow = QHBoxLayout()
         self.upd_status = muted("", 11)
         urow.addWidget(self.upd_status, 1)
@@ -159,18 +164,22 @@ class SettingsPage(QWidget):
         self.upd_install.setStyleSheet(f"QPushButton{{background: {theme.ACCENT}; color: {theme.on_accent()};}}")
         self.upd_install.clicked.connect(self.ctx.updater.install)
         urow.addWidget(self.upd_install)
-        left.addLayout(urow)
+        right.addLayout(urow)
         self.upd_auto = QCheckBox(t("upd.auto_check"))
         self.upd_auto.setChecked(bool(SETTINGS.data.get("auto_update", True)))
         self.upd_auto.toggled.connect(lambda v: self._flag("auto_update", v))
         self.upd_inst = QCheckBox(t("upd.auto_install"))
         self.upd_inst.setChecked(bool(SETTINGS.data.get("auto_install", True)))
         self.upd_inst.toggled.connect(lambda v: self._flag("auto_install", v))
-        left.addWidget(self.upd_auto)
-        left.addWidget(self.upd_inst)
+        right.addWidget(self.upd_auto)
+        right.addWidget(self.upd_inst)
         self.ctx.updater.status.connect(self._upd)
         self._upd(self.ctx.updater.state, self.ctx.updater.info)
-        left.addStretch(1)
+        right.addSpacing(6)
+        right.addWidget(header(t("settings.shortcuts")))
+        self.hotkey = muted("", 11)
+        right.addWidget(self.hotkey)
+        right.addStretch(1)
         row = QHBoxLayout()
         data = QPushButton(t("settings.data"))
         data.clicked.connect(lambda: system.open_target(str(DATA_DIR)))
@@ -179,13 +188,18 @@ class SettingsPage(QWidget):
         quit_b.clicked.connect(QApplication.quit)
         row.addWidget(quit_b)
         row.addStretch(1)
-        left.addLayout(row)
-        root.addLayout(left, 1)
+        right.addLayout(row)
+        root.addLayout(right, 1)
+        self.sub.addWidget(gen)
 
-        # ---------------------------------------------------------- gorunum
-        right = QVBoxLayout()
-        right.setSpacing(8)
-        right.addWidget(header(t("settings.look")))
+        # ========================================================== GORUNUM
+        look = QWidget()
+        root = QHBoxLayout(look)
+        root.setContentsMargins(0, 4, 0, 0)
+        root.setSpacing(24)
+        left = QVBoxLayout()
+        left.setSpacing(8)
+        left.addWidget(header(t("settings.theme")))
         grid = QGridLayout()
         grid.setSpacing(6)
         current = SETTINGS.data.get("theme", "mercan")
@@ -194,9 +208,8 @@ class SettingsPage(QWidget):
             sw.setChecked(key == current)
             sw.clicked.connect(lambda _=False, k=key: self._theme(k))
             grid.addWidget(sw, i // 3, i % 3)
-        right.addLayout(grid)
-
-        right.addWidget(QLabel(t("settings.accent")))
+        left.addLayout(grid)
+        left.addWidget(QLabel(t("settings.accent")))
         dots = QHBoxLayout()
         dots.setSpacing(4)
         for c in SWATCHES:
@@ -204,7 +217,7 @@ class SettingsPage(QWidget):
             d.clicked.connect(lambda _=False, cc=c: self._accent(cc))
             dots.addWidget(d)
         dots.addStretch(1)
-        right.addLayout(dots)
+        left.addLayout(dots)
         row = QHBoxLayout()
         pick = QPushButton(t("settings.accent_pick"))
         pick.clicked.connect(self._pick)
@@ -213,8 +226,7 @@ class SettingsPage(QWidget):
         row.addWidget(pick)
         row.addWidget(reset)
         row.addStretch(1)
-        right.addLayout(row)
-
+        left.addLayout(row)
         row = QHBoxLayout()
         row.addWidget(QLabel(t("settings.opacity")))
         self.opacity = QSlider(Qt.Orientation.Horizontal)
@@ -225,8 +237,34 @@ class SettingsPage(QWidget):
         self.opacity.valueChanged.connect(self._opacity)
         row.addWidget(self.opacity, 1)
         row.addWidget(self.op_l)
-        right.addLayout(row)
+        left.addLayout(row)
+        left.addStretch(1)
+        root.addLayout(left, 1)
 
+        right = QVBoxLayout()
+        right.setSpacing(6)
+        self.autohide = QCheckBox(t("settings.auto_hide"))
+        self.autohide.setChecked(bool(SETTINGS.data.get("auto_hide", False)))
+        self.autohide.toggled.connect(self._autohide)
+        right.addWidget(self.autohide)
+        g = QGridLayout()
+        g.setContentsMargins(26, 0, 0, 0)
+        g.addWidget(QLabel(t("settings.hide_style")), 0, 0)
+        self.hstyle = QComboBox()
+        for code, key in (("notch", "settings.hide_notch"), ("pill", "settings.hide_pill"),
+                          ("line", "settings.hide_line")):
+            self.hstyle.addItem(t(key), code)
+        self.hstyle.setCurrentIndex(max(0, self.hstyle.findData(SETTINGS.data.get("hide_style", "notch"))))
+        self.hstyle.currentIndexChanged.connect(self._hide_style)
+        g.addWidget(self.hstyle, 0, 1)
+        g.addWidget(QLabel(t("settings.hover_open")), 1, 0)
+        self.hopen = QComboBox()
+        self.hopen.addItem(t("settings.open_panel"), "panel")
+        self.hopen.addItem(t("settings.open_pill"), "pill")
+        self.hopen.setCurrentIndex(max(0, self.hopen.findData(SETTINGS.data.get("hover_open", "panel"))))
+        self.hopen.currentIndexChanged.connect(lambda: self._flag("hover_open", self.hopen.currentData()))
+        g.addWidget(self.hopen, 1, 1)
+        right.addLayout(g)
         right.addSpacing(4)
         right.addWidget(header(t("settings.sizes")))
         self._slider_row(right, t("settings.pill_size"), "pill_scale", 70, 160)
@@ -244,8 +282,27 @@ class SettingsPage(QWidget):
         self._panel_changed()
         right.addStretch(1)
         root.addLayout(right, 1)
+        self.sub.addWidget(look)
+
+        # ========================================================== SEKMELER
+        self.sub.addWidget(TabsEditor(ctx))
+
+        # ========================================================== YAPAY ZEKA
+        self.sub.addWidget(AISettings(ctx))
+
+        cur = SETTINGS.data.get("settings_sub", "general")
+        self._sub(self.SUBS.index(cur) if cur in self.SUBS else 0)
+
+    def _sub(self, i):
+        self.subgroup.button(i).setChecked(True)
+        self.sub.setCurrentIndex(i)
+        SETTINGS.data["settings_sub"] = self.SUBS[i]
+        SETTINGS.save()
 
     # ------------------------------------------------------------
+    def preferred_height(self):
+        return 440
+
     def on_shown(self):
         lines = []
         if getattr(self.ctx, "hotkey_name", None):
@@ -254,6 +311,8 @@ class SettingsPage(QWidget):
             lines.append(f"{self.ctx.capture_hotkey}  — {t('tab.capture')}")
         if getattr(self.ctx, "game_hotkey", None):
             lines.append(f"{self.ctx.game_hotkey}  — {t('game.title')}")
+        if getattr(self.ctx, "ai_hotkey", None):
+            lines.append(f"{self.ctx.ai_hotkey}  — {t('ai.mode_ask')}")
         self.hotkey.setText("\n".join(lines))
 
     def _restyle(self):
@@ -383,3 +442,208 @@ class SettingsPage(QWidget):
         if save:
             SETTINGS.data["hover_delay"] = v
             SETTINGS.save()
+
+
+# ====================================================================== sekmeler
+class TabsEditor(QWidget):
+    """Sekmeleri surukleyerek sirala, kutucukla gizle/goster."""
+
+    def __init__(self, ctx):
+        super().__init__()
+        from ..island import tab_order
+        self.ctx = ctx
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 4, 0, 0)
+        lay.setSpacing(16)
+        self.list = QListWidget()
+        self.list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        hidden = set(SETTINGS.data.get("tabs_hidden", []))
+        for key in tab_order():
+            if key == "weather":
+                from ..weather import weather_icon
+                icon = weather_icon("partly", True, 18)
+            else:
+                icon = theme.glyph_icon(key, theme.TEXT, 18)
+            it = QListWidgetItem(icon, t("tab." + key))
+            it.setSizeHint(QSize(0, 34))
+            it.setData(Qt.ItemDataRole.UserRole, key)
+            flags = it.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsDragEnabled
+            if key == "settings":
+                flags &= ~Qt.ItemFlag.ItemIsUserCheckable
+            it.setFlags(flags)
+            it.setCheckState(Qt.CheckState.Unchecked if key in hidden else Qt.CheckState.Checked)
+            self.list.addItem(it)
+        self.list.itemChanged.connect(lambda *_: self._changed())
+        self.list.model().rowsMoved.connect(lambda *_: self._changed())
+        lay.addWidget(self.list, 1)
+        side = QVBoxLayout()
+        up = QPushButton("▲  " + t("tabs.up"))
+        up.clicked.connect(lambda: self._move(-1))
+        down = QPushButton("▼  " + t("tabs.down"))
+        down.clicked.connect(lambda: self._move(1))
+        reset = QPushButton(t("tabs.reset"))
+        reset.clicked.connect(self._reset)
+        side.addWidget(up)
+        side.addWidget(down)
+        side.addSpacing(10)
+        side.addWidget(reset)
+        hint = muted(t("tabs.hint"), 11)
+        hint.setWordWrap(True)
+        side.addWidget(hint)
+        side.addStretch(1)
+        self.apply_b = QPushButton(t("tabs.apply"))
+        self.apply_b.setStyleSheet(f"QPushButton{{background: {theme.ACCENT}; color: {theme.on_accent()};}}")
+        self.apply_b.clicked.connect(self._apply)
+        self.apply_b.hide()
+        side.addWidget(self.apply_b)
+        w = QWidget()
+        w.setLayout(side)
+        w.setFixedWidth(220)
+        lay.addWidget(w)
+
+    def _move(self, d):
+        r = self.list.currentRow()
+        if r < 0:
+            return
+        n = r + d
+        if not 0 <= n < self.list.count():
+            return
+        it = self.list.takeItem(r)
+        self.list.insertItem(n, it)
+        self.list.setCurrentRow(n)
+        self._changed()
+
+    def _changed(self):
+        order, hidden = [], []
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            key = it.data(Qt.ItemDataRole.UserRole)
+            order.append(key)
+            if key != "settings" and it.checkState() == Qt.CheckState.Unchecked:
+                hidden.append(key)
+        if len(hidden) >= len(order) - 1:   # en az bir sekme acik kalsin
+            hidden = hidden[:-1]
+        SETTINGS.data["tabs_order"] = order
+        SETTINGS.data["tabs_hidden"] = hidden
+        SETTINGS.save()
+        self.apply_b.show()
+
+    def _reset(self):
+        SETTINGS.data.pop("tabs_order", None)
+        SETTINGS.data.pop("tabs_hidden", None)
+        SETTINGS.save()
+        self._apply()
+
+    def _apply(self):
+        QTimer.singleShot(0, self.ctx.island.rebuild_panel)
+
+
+# ====================================================================== yapay zeka
+class AISettings(QWidget):
+    def __init__(self, ctx):
+        super().__init__()
+        from ..ai_client import KEY_PAGE
+        self.ctx = ctx
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 4, 0, 0)
+        lay.setSpacing(8)
+        lay.addWidget(header(t("aiset.title")))
+        info = muted(t("aiset.info"), 11)
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("aiset.key")))
+        self.key = QLineEdit(SETTINGS.data.get("gemini_key", ""))
+        self.key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key.setPlaceholderText("AIza…")
+        self.key.editingFinished.connect(self._save_key)
+        row.addWidget(self.key, 1)
+        show = QPushButton(t("aiset.show"))
+        show.setCheckable(True)
+        show.toggled.connect(lambda v: self.key.setEchoMode(QLineEdit.EchoMode.Normal if v
+                                                            else QLineEdit.EchoMode.Password))
+        row.addWidget(show)
+        get = QPushButton(t("ask.get_key"))
+        get.clicked.connect(lambda: system.open_target(KEY_PAGE))
+        row.addWidget(get)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("aiset.model")))
+        self.model = QComboBox()
+        self.model.setEditable(True)
+        self.model.addItem(t("aiset.auto"), "auto")
+        cur = SETTINGS.data.get("gemini_model", "auto")
+        if cur and cur != "auto":
+            self.model.addItem(cur, cur)
+            self.model.setCurrentIndex(1)
+        self.model.currentIndexChanged.connect(self._save_model)
+        self.model.lineEdit().editingFinished.connect(self._save_model)
+        row.addWidget(self.model, 1)
+        load = QPushButton(t("aiset.load"))
+        load.clicked.connect(self._load)
+        row.addWidget(load)
+        test = QPushButton(t("aiset.test"))
+        test.clicked.connect(self._test)
+        row.addWidget(test)
+        lay.addLayout(row)
+        self.status = muted("", 11)
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        lay.addStretch(1)
+        privacy = muted(t("aiset.privacy"), 10)
+        privacy.setWordWrap(True)
+        lay.addWidget(privacy)
+        ctx.ai.models_ready.connect(self._models)
+        ctx.ai.answered.connect(self._ok)
+        ctx.ai.failed.connect(self._fail)
+        self._rid = None
+
+    def _save_key(self):
+        SETTINGS.data["gemini_key"] = self.key.text().strip()
+        SETTINGS.save()
+        self.ctx.ai.forget_model()
+
+    def _save_model(self):
+        txt = self.model.currentText().strip()
+        val = "auto" if (not txt or txt == t("aiset.auto")) else txt
+        SETTINGS.data["gemini_model"] = val
+        SETTINGS.save()
+        self.ctx.ai.forget_model()
+
+    def _load(self):
+        self._save_key()
+        self.status.setText(t("upd.checking"))
+        self.ctx.ai.load_models()
+
+    def _models(self, names):
+        if not names:
+            self.status.setText(t("aiset.models_fail"))
+            return
+        cur = self.model.currentText()
+        self.model.blockSignals(True)
+        self.model.clear()
+        self.model.addItem(t("aiset.auto"), "auto")
+        for n in names:
+            self.model.addItem(n, n)
+        i = self.model.findText(cur)
+        self.model.setCurrentIndex(max(0, i))
+        self.model.blockSignals(False)
+        self.status.setText(t("aiset.models_ok", n=len(names)))
+
+    def _test(self):
+        import uuid
+        self._save_key()
+        self._rid = uuid.uuid4().hex
+        self.status.setText(t("ask.thinking"))
+        self.ctx.ai.generate(self._rid, [("user", "Reply with just: OK")])
+
+    def _ok(self, rid, text):
+        if rid == self._rid:
+            self._rid = None
+            self.status.setText(t("aiset.test_ok", m=self.ctx.ai._model or SETTINGS.data.get("gemini_model", "")))
+
+    def _fail(self, rid, err):
+        if rid == self._rid:
+            self._rid = None
+            self.status.setText(t("ask.no_key") if err == "no_key" else f"{t('ask.error')}: {err}")

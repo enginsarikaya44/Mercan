@@ -79,7 +79,7 @@ def forecast(lat, lon):
     q = urllib.parse.urlencode({
         "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
         "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
-        "hourly": "temperature_2m,weather_code,is_day,precipitation_probability",
+        "hourly": "temperature_2m,weather_code,is_day,precipitation_probability,wind_gusts_10m",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     })
     return _get("https://api.open-meteo.com/v1/forecast?" + q)
@@ -88,6 +88,7 @@ def forecast(lat, lon):
 class WeatherService(QObject):
     updated = pyqtSignal(dict)
     failed = pyqtSignal()
+    alert = pyqtSignal(str, str)  # baslik, metin
 
     def __init__(self):
         super().__init__()
@@ -130,8 +131,68 @@ class WeatherService(QObject):
         if data:
             self.data = data
             self.updated.emit(data)
+            try:
+                self.check_alerts(data)
+            except Exception:
+                pass
         else:
             self.failed.emit()
+
+    # ------------------------------------------------------------ uyarilar
+    def check_alerts(self, d):
+        """Yaklasan yagmur/kar, firtina, kuvvetli ruzgar ve asiri sicaklik icin uyari.
+        Ayni tur uyari 3 saat icinde tekrar gosterilmez."""
+        if not SETTINGS.data.get("weather_alerts", True):
+            return
+        import time as _t
+        h = d.get("hourly", {})
+        times = h.get("time", [])
+        cur = d.get("current", {})
+        now_key = (cur.get("time") or "")[:13]
+        start = next((i for i, tm in enumerate(times) if tm[:13] >= now_key), None)
+        if start is None:
+            return
+        cur_kind, _ = describe(cur.get("weather_code", 0))
+        wet_now = cur_kind in ("rain", "drizzle", "snow", "storm")
+        seen = SETTINGS.data.setdefault("weather_alert_seen", {})
+        now = _t.time()
+
+        def fire(key, title, body):
+            if now - seen.get(key, 0) < 3 * 3600:
+                return
+            seen[key] = now
+            SETTINGS.save()
+            self.alert.emit(title, body)
+
+        def hour_label(i):
+            hh = int(times[i][11:13])
+            return f"{hh % 12 or 12} {'AM' if hh < 12 else 'PM'}" if lang() == "en" else times[i][11:16]
+
+        rng = range(start, min(start + 3, len(times)))
+        codes = h.get("weather_code", [])
+        probs = h.get("precipitation_probability") or [0] * len(times)
+        gusts = h.get("wind_gusts_10m") or [0] * len(times)
+        temps = h.get("temperature_2m") or [None] * len(times)
+        for i in rng:
+            k, desc = describe(codes[i])
+            if k == "storm":
+                fire("storm", t("walert.title"), t("walert.storm", h=hour_label(i)))
+                break
+        if not wet_now:
+            for i in range(start, min(start + 2, len(times))):
+                k, desc = describe(codes[i])
+                if (probs[i] or 0) >= 60 and k in ("rain", "drizzle", "snow"):
+                    key = "snow" if k == "snow" else "rain"
+                    fire(key, t("walert.title"), t("walert." + key, h=hour_label(i), p=probs[i]))
+                    break
+        g = max((gusts[i] or 0) for i in rng) if rng else 0
+        if g >= 60:
+            fire("wind", t("walert.title"), t("walert.wind", v=round(g)))
+        tv = [temps[i] for i in rng if temps[i] is not None]
+        if tv and max(tv) >= 37:
+            fire("heat", t("walert.title"), t("walert.heat", v=fmt_temp(max(tv))))
+        if tv and min(tv) <= -8:
+            fire("cold", t("walert.title"), t("walert.cold", v=fmt_temp(min(tv))))
 
 
 # ====================================================================== ikonlar

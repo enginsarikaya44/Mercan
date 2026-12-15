@@ -78,6 +78,8 @@ GLYPHS = {
     "timer": (0xE916, "⏱"), "calc": (0xE8EF, "="), "web": (0xE774, "🌐"),
     "drag": (0xE7C2, "⇲"), "system": (0xE9D2, "▲"), "capture": (0xE722, "⧉"),
     "game": (0xE7FC, "🎮"), "clear": (0xE894, "⌫"),
+    "calendar": (0xE787, "▦"), "health": (0xE95E, "♥"), "convert": (0xE8AB, "⇄"),
+    "translate": (0xE8C1, "文"), "swap": (0xE8AB, "⇄"), "send": (0xE724, "➤"),
 }
 
 _icon_family = None
@@ -193,6 +195,14 @@ QListWidget::item:selected {{ background: {ACCENT}; color: {on_accent()}; }}
 QSlider::groove:horizontal {{ height: 4px; background: {ov(45)}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; background: {'white' if DARK else ACCENT}; }}
+QSpinBox {{
+  background: {ov(18)}; border: 1px solid {ov(26)}; border-radius: 8px;
+  padding: 2px 6px; color: {TEXT}; selection-background-color: {ACCENT};
+}}
+QSpinBox:focus {{ border: 1px solid {ACCENT}; }}
+QSpinBox::up-button, QSpinBox::down-button {{ width: 14px; border: none; background: transparent; }}
+QTextBrowser {{ background: {ov(12)}; border: 1px solid {ov(20)}; border-radius: 10px; padding: 6px; color: {TEXT}; }}
+QListWidget::indicator {{ width: 14px; height: 14px; }}
 QScrollBar:vertical {{ width: 6px; background: transparent; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {ov(50)}; border-radius: 3px; min-height: 24px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}

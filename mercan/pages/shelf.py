@@ -99,6 +99,9 @@ class ShelfPage(QWidget):
         copy.clicked.connect(self._copy)
         top.addWidget(copy)
         top.addWidget(DragAllButton(self.store))
+        self.conv_b = QPushButton(t("conv.button"))
+        self.conv_b.clicked.connect(self._conv_menu_btn)
+        top.addWidget(self.conv_b)
         clear = QPushButton(t("shelf.clear"))
         clear.clicked.connect(self.store.clear)
         top.addWidget(clear)
@@ -112,6 +115,7 @@ class ShelfPage(QWidget):
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.empty)
         self.store.changed.connect(self.refresh)
+        ctx.files.finished.connect(self.on_converted)
         self.refresh()
 
     def refresh(self):
@@ -148,4 +152,55 @@ class ShelfPage(QWidget):
         m.addAction(t("shelf.open"), lambda: system.open_target(p))
         m.addAction(t("shelf.reveal"), lambda: system.reveal_in_folder(p))
         m.addAction(t("shelf.remove"), lambda: self.store.remove(p))
+        sel = self._selected() or [p]
+        sub = self._build_conv_menu(sel, m)
+        if sub is not None:
+            m.addSeparator()
+            m.addMenu(sub)
         m.exec(self.list.mapToGlobal(pos))
+
+    # ------------------------------------------------------------ donusturme
+    def _selected(self):
+        return [i.data(Qt.ItemDataRole.UserRole) for i in self.list.selectedItems()]
+
+    def _build_conv_menu(self, paths, parent):
+        from ..convert_files import options_for, find_ffmpeg, install_ffmpeg
+        opts = options_for(paths)
+        sub = QMenu(t("conv.button"), parent)
+        if not opts:
+            a = sub.addAction(t("conv.none"))
+            a.setEnabled(False)
+            return sub
+        need_ff = any(k.startswith("ff:") for k, _ in opts)
+        if need_ff and not find_ffmpeg():
+            sub.addAction(t("conv.install_ffmpeg"), install_ffmpeg)
+            return sub
+        for key, label in opts:
+            text = t(label) if label.startswith("conv.") else label
+            sub.addAction(text, lambda k=key, ps=list(paths): self._convert(k, ps))
+        return sub
+
+    def _conv_menu_btn(self):
+        paths = self._selected() or list(self.store.paths)
+        if not paths:
+            return
+        m = self._build_conv_menu(paths, self)
+        m.exec(self.conv_b.mapToGlobal(self.conv_b.rect().bottomLeft()))
+
+    def _convert(self, key, paths):
+        conv = self.ctx.files
+        if conv.run(key, paths):
+            self.ctx.island.peek(t("conv.working"))
+
+    def on_converted(self, out, errs):
+        if out:
+            self.store.add(out)
+        if errs:
+            msg = errs[0]
+            if "ffmpeg_missing" in msg:
+                msg = t("conv.install_ffmpeg")
+            elif "office_missing" in msg:
+                msg = t("conv.office_missing")
+            self.ctx.notes_center.notify(t("conv.failed"), msg)
+        elif out:
+            self.ctx.notes_center.notify(t("conv.done"), ", ".join(os.path.basename(o) for o in out[:3]))

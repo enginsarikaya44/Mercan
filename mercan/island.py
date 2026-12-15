@@ -52,16 +52,35 @@ def peekw():
     return round(BASE_PEEK_W * pill_scale() * width_scale())
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
-TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
+TAB_H = {"calendar": 340, "health": 300, "timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
          "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 560}
 
 
-def panel_h(tab):
+def panel_h(tab, page=None):
+    if page is not None and hasattr(page, "preferred_height"):
+        return page.preferred_height()
     return TAB_H.get(tab, 360)
 TOP_GAP = 6
 
-TABS = ["music", "search", "ai", "weather", "system", "timer", "capture", "clipboard", "shelf", "quick",
-        "notes", "notifications", "settings"]
+TABS = ["music", "search", "ai", "weather", "calendar", "timer", "health", "system", "capture", "clipboard",
+        "shelf", "quick", "notes", "notifications", "settings"]
+
+
+def tab_order():
+    """Ayarlardaki siraya gore tum sekmeler (yeni eklenenler sona)."""
+    saved = [k for k in SETTINGS.data.get("tabs_order", []) if k in TABS]
+    order = saved + [k for k in TABS if k not in saved]
+    order.remove("settings")
+    return order + ["settings"]
+
+
+def visible_tabs():
+    hidden = set(SETTINGS.data.get("tabs_hidden", [])) - {"settings"}
+    return [k for k in tab_order() if k not in hidden]
+
+
+def flush_style():
+    return bool(SETTINGS.data.get("auto_hide", False)) and hide_style() in ("notch", "pill")
 
 
 def _bg_path(rect: QRectF, radius):
@@ -147,7 +166,7 @@ class PillView(QWidget):
         sc = pill_scale()
         p.scale(sc, sc)
         base = QRectF(0, 0, self.width() / sc, self.height() / sc).toRect()
-        ear = EAR / sc if (SETTINGS.data.get("auto_hide", False) and hide_style() == "notch") else 0
+        ear = EAR / sc if flush_style() else 0
         r = base.adjusted(int(16 + ear), 0, int(-14 - ear), 0)
         cy = r.center().y()
 
@@ -220,12 +239,13 @@ class PanelView(QWidget):
         self.date = QLabel(self)
         self.date.setFont(theme.ui_font(11))
         self.date.setStyleSheet(f"color: {theme.MUTED};")
-        self.date.setFixedWidth(140)
+        self.date.setFixedWidth(118)
         self._date_t = QTimer(self, interval=30_000, timeout=self._update_date)
         self._date_t.start()
         self._update_date()
         bar.insertWidget(0, self.date)
-        for key in TABS:
+        shown = visible_tabs()
+        for key in tab_order():
             b = QToolButton(self)
             if key == "weather":
                 from .weather import weather_icon
@@ -235,11 +255,12 @@ class PanelView(QWidget):
             b.setFont(theme.icon_font(15))
             b.setToolTip(t("tab." + key))
             b.setCheckable(True)
-            b.setFixedSize(32, 30)
+            b.setFixedSize(30, 30)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _=False, k=key: self.show_tab(k))
             self.group.addButton(b)
             self.buttons[key] = b
+            b.setVisible(key in shown)
             bar.addWidget(b)
         bar.addStretch(1)
         self.lang_b = QToolButton(self)
@@ -267,10 +288,12 @@ class PanelView(QWidget):
         for key in TABS:
             self.stack.addWidget(self.pages[key])
         self.current = None
-        self.show_tab(SETTINGS.data.get("last_tab", "music") if SETTINGS.data.get("last_tab") in TABS else "music")
+        last = SETTINGS.data.get("last_tab")
+        self.show_tab(last if last in shown else shown[0])
 
     def _update_date(self):
-        self.date.setText(long_date(dt.datetime.now()))
+        self.date.setText(short_date(dt.datetime.now()))
+        self.date.setToolTip(long_date(dt.datetime.now()))
 
     def show_tab(self, key):
         self.current = key
@@ -338,7 +361,7 @@ class Island(QWidget):
     def _tuck_rect(self):
         scr = QGuiApplication.primaryScreen()
         g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
-        if hide_style() == "notch":
+        if hide_style() in ("notch", "pill"):
             w, h = notch_size()
         else:
             w, h = TUCK_W, TUCK_H
@@ -348,7 +371,7 @@ class Island(QWidget):
         if self.tucked:
             return self._tuck_rect()
         if self.expanded:
-            return self._rect(PANEL_W, panel_h(self.panel.current))
+            return self._rect(PANEL_W, panel_h(self.panel.current, self.panel.pages.get(self.panel.current)))
         return self._rect(peekw() if self._peeking else pw(), ph())
 
     def _animate(self, target):
@@ -359,14 +382,14 @@ class Island(QWidget):
 
     def resizeEvent(self, e):
         self.pill.setGeometry(self.rect())
-        self.panel.setGeometry(0, 0, PANEL_W, max(self.height(), 200) if self.expanded else panel_h(self.panel.current))
+        self.panel.setGeometry(0, 0, PANEL_W, max(self.height(), 200) if self.expanded else panel_h(self.panel.current, self.panel.pages.get(self.panel.current)))
         super().resizeEvent(e)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        flush = bool(SETTINGS.data.get("auto_hide", False)) and hide_style() == "notch"
+        flush = flush_style()
         if self.tucked and flush:
             self._paint_notch(p, r)
             return
@@ -398,7 +421,14 @@ class Island(QWidget):
         """Gizli durum: siyah centik, icinde kucuk saat / muzik / zamanlayici."""
         rect = QRectF(self.rect())
         path = _notch_path(rect, min(rect.height() * 0.45, 14))
-        p.fillPath(path, QColor(0, 0, 0))
+        mini = hide_style() == "pill"   # "ada": tema renginde kucuk ada
+        if mini:
+            g = QLinearGradient(0, 0, 0, rect.height())
+            g.setColorAt(0, QColor(*theme.PILL[0], max(theme.OPACITY, 235)))
+            g.setColorAt(1, QColor(*theme.PILL[1], max(theme.OPACITY, 235)))
+            p.fillPath(path, g)
+        else:
+            p.fillPath(path, QColor(0, 0, 0))
         nw, nh = notch_size()
         if self.width() > nw + 40 or self.height() > nh + 6:
             if self.anim.state() != self.anim.State.Running:
@@ -415,7 +445,7 @@ class Island(QWidget):
             p.setPen(QColor(theme.ACCENT))
             p.drawText(body, Qt.AlignmentFlag.AlignCenter, "⏱ " + tt)
             return
-        p.setPen(QColor(235, 235, 240))
+        p.setPen(QColor(theme.TEXT) if mini else QColor(235, 235, 240))
         ck = clock(dt.datetime.now())
         if playing:
             p.drawText(body, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, ck)
@@ -441,7 +471,7 @@ class Island(QWidget):
         self._peeking = False
         self.pill.set_peek(None)
         self.pill.hide()
-        self._animate(self._rect(PANEL_W, panel_h(self.panel.current)))
+        self._animate(self._rect(PANEL_W, panel_h(self.panel.current, self.panel.pages.get(self.panel.current))))
 
     def collapse(self, force=False):
         if not self.expanded:
@@ -496,7 +526,7 @@ class Island(QWidget):
         self.tucked = True
         self.pill.hide()
         self._animate(self._tuck_rect())
-        if hide_style() == "notch":
+        if hide_style() in ("notch", "pill"):
             self._notch_t.start()
 
     def untuck(self):
@@ -516,7 +546,7 @@ class Island(QWidget):
             return
         if self.tucked:
             self._animate(self._tuck_rect())
-            if hide_style() == "notch":
+            if hide_style() in ("notch", "pill"):
                 self._notch_t.start()
             self.update()
             return
@@ -528,7 +558,7 @@ class Island(QWidget):
     def fit_tab(self):
         """Acikken sekme degisince yuksekligi icerige uydur."""
         if self.expanded and getattr(self, "panel", None) is not None:
-            target = self._rect(PANEL_W, panel_h(self.panel.current))
+            target = self._rect(PANEL_W, panel_h(self.panel.current, self.panel.pages.get(self.panel.current)))
             if target != self.geometry() and (self.anim.state() != self.anim.State.Running
                                               or self.anim.endValue() != target):
                 self._animate(target)
@@ -552,7 +582,9 @@ class Island(QWidget):
         tab = old.current
         self.panel = PanelView(self.ctx, self)
         self.panel.setStyleSheet(theme.STYLE)
-        self.panel.setGeometry(0, 0, PANEL_W, self.height() if self.expanded else panel_h(tab))
+        self.panel.setGeometry(0, 0, PANEL_W, self.height() if self.expanded else panel_h(tab, self.panel.pages.get(tab)))
+        if tab not in visible_tabs():
+            tab = visible_tabs()[0]
         self.panel.show_tab(tab)
         old.hide()
         old.deleteLater()
@@ -574,7 +606,7 @@ class Island(QWidget):
         if self.tucked:
             self.pill.hide()
             self.setGeometry(self._tuck_rect())
-            if hide_style() == "notch":
+            if hide_style() in ("notch", "pill"):
                 self._notch_t.start()
         else:
             self._notch_t.stop()
@@ -626,6 +658,16 @@ class Island(QWidget):
         self.activateWindow()
         QTimer.singleShot(260, self.panel.pages["search"].focus_input)
 
+    def open_ask(self):
+        """Kisayol: yapay zeka sekmesini 'Sor' modunda ac (acikken tekrar basinca kapat)."""
+        page = self.panel.pages.get("ai")
+        if self.expanded and self.panel.current == "ai" and page and page.mode() == "ask":
+            self.collapse()
+            return
+        if page:
+            page.set_mode("ask", fit=False)
+        self.open_panel("ai")
+
     def open_panel(self, tab=None):
         if not self.isVisible():
             self._settle(tucked=False)
@@ -658,15 +700,28 @@ class Island(QWidget):
             self._animate(self._rect(pw(), ph()))
 
     # ------------------------------------------------------------ olaylar
+    def _click_mode(self):
+        """Otomatik gizlede 'once ada' secilmisse panel tiklayinca acilir."""
+        return self.auto_hide_on() and SETTINGS.data.get("hover_open", "panel") == "pill"
+
     def enterEvent(self, e):
         self._collapse_t.stop()
         self._tuck_t.stop()
-        if self.tucked:
-            self.untuck()
         self.ctx.capture.remember_foreground()
-        if not self.expanded:
+        if self._click_mode():
+            if self.tucked:
+                self.untuck()     # centik -> ada; panel tiklayinca
+        elif not self.expanded:
+            # dogrudan panel: centikten/adadan panel acilir
             self._expand_t.start(int(SETTINGS.data.get("hover_delay", 150)))
         super().enterEvent(e)
+
+    def mousePressEvent(self, e):
+        if not self.expanded and e.button() == Qt.MouseButton.LeftButton:
+            self._expand_t.stop()
+            self.expand()
+            return
+        super().mousePressEvent(e)
 
     def leaveEvent(self, e):
         self._expand_t.stop()

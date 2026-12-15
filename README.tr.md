@@ -53,18 +53,22 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 ## Özellikler
 
 - **Müzik**: Spotify, YouTube, tarayıcı; ne çalıyorsa kapak, başlık, oynat/duraklat, ileri/geri, sarılabilen ilerleme çubuğu, ses. **Senkronize şarkı sözleri** (LRCLIB): o anki satır panelde ve istersen hapta.
-- **Ara** (Alt+Space): uygulamalar, Windows ayarları, dosyalar; `12*(3+4)` gibi hesaplar.
-- **Yapay zekâ**: ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, DeepSeek, Meta AI, Mistral, Qwen, Kimi, NotebookLM, Poe, HuggingChat; sitelerin kendi logolarıyla. Soru yazarsan destekleyen sitelerde doğrudan açılır.
-- **Hava durumu**: konumuna göre ya da aradığın şehir için anlık durum, 8 saatlik ve 7 günlük tahmin, °C/°F (Open-Meteo).
+- **Ara** (Alt+Space): uygulamalar, Windows ayarları, dosyalar; `12*(3+4)` gibi hesaplar. **Kur ve birim çevirici** de burada: `100 dolar kaç tl`, `250 eur to usd`, `5 km mil`, `30 c f`, `1 dönüm m2`.
+- **Yapay zekâ**: ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, DeepSeek, Meta AI, Mistral, Qwen, Kimi, NotebookLM, Poe, HuggingChat; sitelerin kendi logolarıyla. Soru yazarsan destekleyen sitelerde doğrudan açılır. **Adadan sor** (Ctrl+Alt+A): Gemini ile doğrudan panelde sohbet (ücretsiz API anahtarı, Ayarlar > Yapay zekâ). **Çeviri**: 15 dil; anahtar varsa Gemini, yoksa ücretsiz MyMemory.
+- **Hava durumu**: konumuna göre ya da aradığın şehir için anlık durum, 8 saatlik ve 7 günlük tahmin, °C/°F (Open-Meteo). **Hava durumu uyarıları**: yağmur, kar, fırtına, kuvvetli rüzgâr ve aşırı sıcak/soğuk öncesinde bildirim.
+- **Takvim ve yapılacaklar**: görevli günleri noktayla gösteren ay görünümü ve her gün için görev listesi. `14:30 Toplantı` yazarsan o saatte hatırlatır.
+- **Su ve mola**: günlük su hedefi ve hatırlatma; uzun süre aralıksız ekran başında kalınca mola hatırlatması (5 dk boşta kalmak mola sayılır). Gece ve oyun modunda sessiz.
 - **Sistem**: İşlemci, ekran kartı ve bellek canlı grafiklerle; disk, ağ hızı, açık kalma süresi. NVIDIA'da GPU sıcaklığı ve VRAM.
 - **Ekran görüntüsü** (Ctrl+Alt+S): alan seç, tam ekran, etkin pencere, 3 sn gecikmeli. PNG kaydeder ve panoya kopyalar.
 - **Pano geçmişi**: son 200 metin, bağlantı, görsel, dosya; sabitleme ve arama. Şifre yöneticilerinin gizli kopyaları kaydedilmez.
-- **Dosya rafı**: dosyaları hapa sürükle bırak, sonra istediğin yere sürükleyip çıkar.
+- **Dosya rafı**: dosyaları hapa sürükle bırak, sonra istediğin yere sürükleyip çıkar. **Dönüştür**: görselleri PNG/JPG/WebP/ICO/PDF'ye ya da yarı boyuta, videoyu MP4/GIF/MP3'e, sesi MP3/WAV/M4A/OGG'ye (FFmpeg, tek tıkla kurulur), Word/PowerPoint/Excel'i PDF'ye (Microsoft Office gerekir).
 - **Hızlı ayarlar**: ses, parlaklık, pil, Wi-Fi, Bluetooth, kilitle, Görev Yöneticisi ve daha fazlası.
 - **Zamanlayıcı ve kronometre**: 1 dakikadan 1 saate hazır süreler ya da istediğin süre (`7:30`, `12`, `90sn`), duraklat, +1 dk; turlu kronometre. Geri sayım hapta da görünür, uygulama kapanıp açılsa da devam eder, bitince bildirim verir.
 - **Oyun ve tam ekran modu**: ana ekranda tam ekran bir oyun, video ya da sunum öndeyken ada kendini gizler. **Ctrl+Alt+G**, tepsi menüsü ya da Hızlı ayarlar'dan elle de açılır. Bildirim sesleri ve mesajları ertelenir, mod kapanınca özet gelir; sistem izleme kaynak harcamamak için durur.
 - **Notlar** ve **hatırlatıcılar**: `10dk çay`, `18:30 toplantı`, `yarın 09:00 dişçi`.
-- **Görünüm**: 6 tema, vurgu rengi, opaklık ve ayarlanabilir hap boyutu (%70–160). **Otomatik gizle** açıkken hap, ekranın üst kenarına yapışık küçük siyah bir çentiğe dönüşür; içinde yalnızca saat, müzik çubukları ya da çalışan zamanlayıcı görünür. Fareyle üzerine gelince panele büyür. İstersen ince çizgi stili de seçilebilir. **Dil**: Türkçe / English, anında değişir.
+- **Görünüm**: 6 tema, vurgu rengi, opaklık ve ayarlanabilir hap boyutu (%70–160). **Otomatik gizle** açıkken hap, ekranın üst kenarına yapışık küçük siyah bir çentiğe dönüşür; içinde yalnızca saat, müzik çubukları ya da çalışan zamanlayıcı görünür. Fareyle üzerine gelince panele büyür. Gizliyken görünüşü (siyah çentik, temanın renginde küçük ada ya da ince çizgi) ve üzerine gelince ne olacağı (doğrudan panel ya da önce ada, panel tıklayınca) seçilebilir.
+- **Sekmeler**: Ayarlar > Sekmeler'den sürükleyerek sırala, kullanmadıklarını kapat.
+- **Dil**: Türkçe / English, anında değişir.
 
 ## Kurulum
 
@@ -91,6 +95,7 @@ Depoyu GitHub'a yüklersen `.github/workflows/build.yml` her push'ta Setup.exe'y
 | **Alt+Space** | Aramayı açar/kapatır (alınmışsa Ctrl+Alt+Space) |
 | **Ctrl+Alt+S** | Alan seçerek ekran görüntüsü (alınmışsa Alt+Shift+S) |
 | **Ctrl+Alt+G** | Oyun modunu açar/kapatır (alınmışsa Alt+Shift+G) |
+| **Ctrl+Alt+A** | Adadan yapay zekâya sor (alınmışsa Alt+Shift+A) |
 | EN / TR düğmesi | Dili anında değiştirir |
 | Hapa dosya sürükle | Dosya rafına ekler |
 | 📌 | Paneli açık tutar |

@@ -64,6 +64,18 @@ class Context:
         self.island = None
         self.hotkey_name = None
         self.capture_hotkey = None
+        self.ai_hotkey = None
+        from mercan.tasks import TaskStore
+        from mercan.converter import Converter
+        from mercan.health import Health
+        from mercan.ai_client import AIClient
+        from mercan.convert_files import FileConverter
+        self.tasks = TaskStore(self.notes_center)
+        self.converter = Converter()
+        self.health = Health(self.notes_center, self.game)
+        self.ai = AIClient()
+        self.files = FileConverter()
+        self.weather.alert.connect(self.notes_center.notify)
 
 
 def main():
@@ -105,7 +117,7 @@ def main():
 
     from mercan.island import Island
     from mercan.system import (HotkeyFilter, register_search_hotkey, register_capture_hotkey,
-                               register_game_hotkey)
+                               register_game_hotkey, register_ai_hotkey)
     from mercan.timer import fmt_clock
 
     ctx = Context()
@@ -119,6 +131,7 @@ def main():
     ctx.hotkey_name = register_search_hotkey(hk, int(island.winId()), island.toggle_search)
     ctx.capture_hotkey = register_capture_hotkey(hk, int(island.winId()), ctx.capture.area)
     ctx.game_hotkey = register_game_hotkey(hk, int(island.winId()), ctx.game.toggle)
+    ctx.ai_hotkey = register_ai_hotkey(hk, int(island.winId()), island.open_ask)
     ctx.game.changed.connect(island.on_game_mode)
     ctx.timer.finished.connect(lambda sec: ctx.notes_center.notify(t("tab.timer"),
                                                                    t("timer.finished", v=fmt_clock(sec))))
