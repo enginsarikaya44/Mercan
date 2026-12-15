@@ -214,7 +214,7 @@ STRINGS = {
     "tab.health": ("Su ve mola", "Water & breaks"),
     # takvim
     "cal.today": ("Bugün", "Today"),
-    "cal.placeholder": ("Görev ekle… (ör. 14:30 Toplantı)", "Add a task… (e.g. 2:30 PM → 14:30 Meeting)"),
+    "cal.placeholder": ("Görev ekle… (ör. 14:30 Toplantı)", "Add a task… (e.g. 14:30 Meeting)"),
     "cal.empty": ("Bu gün için görev yok.", "No tasks for this day."),
     "cal.summary": ("{n} açık · {d} bitti", "{n} open · {d} done"),
     "cal.delete": ("Sil", "Delete"),

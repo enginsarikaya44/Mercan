@@ -30,21 +30,33 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 
 ## Ekran görüntüleri
 
-| Müzik ve şarkı sözleri | Hava durumu |
+| Müzik ve şarkı sözleri | Hava durumu ve uyarılar |
 |---|---|
-| ![Müzik](docs/screenshots/tr_music.png) | ![Hava durumu](docs/screenshots/tr_weather.png) |
-| **Sistem (CPU / GPU / bellek)** | **Yapay zekâ** |
-| ![Sistem](docs/screenshots/tr_system.png) | ![Yapay zekâ](docs/screenshots/tr_ai.png) |
-| **Pano geçmişi** | **Dosya rafı** |
-| ![Pano](docs/screenshots/tr_clipboard.png) | ![Raf](docs/screenshots/tr_shelf.png) |
-| **Zamanlayıcı ve kronometre** | **Hızlı ayarlar ve oyun modu** |
-| ![Zamanlayıcı](docs/screenshots/tr_timer.png) | ![Hızlı ayarlar](docs/screenshots/tr_quick.png) |
-| **Ekran görüntüsü** | **Hatırlatıcılar** |
-| ![Ekran görüntüsü](docs/screenshots/tr_capture.png) | ![Bildirimler](docs/screenshots/tr_notifications.png) |
-| **Arama** | |
-| ![Arama](docs/screenshots/tr_search.png) | |
-| **Notlar** | **Ayarlar ve görünüm** |
-| ![Notlar](docs/screenshots/tr_notes.png) | ![Ayarlar](docs/screenshots/tr_settings.png) |
+| ![Müzik ve şarkı sözleri](docs/screenshots/tr_music.png) | ![Hava durumu ve uyarılar](docs/screenshots/tr_weather.png) |
+| **Takvim ve yapılacaklar** | **Su ve mola hatırlatıcı** |
+| ![Takvim ve yapılacaklar](docs/screenshots/tr_calendar.png) | ![Su ve mola hatırlatıcı](docs/screenshots/tr_health.png) |
+| **Yapay zekâ asistanları** | **Adadan sor (Gemini)** |
+| ![Yapay zekâ asistanları](docs/screenshots/tr_ai.png) | ![Adadan sor (Gemini)](docs/screenshots/tr_ai_ask.png) |
+| **Çeviri** | **Kur ve birim çevirici** |
+| ![Çeviri](docs/screenshots/tr_ai_translate.png) | ![Kur ve birim çevirici](docs/screenshots/tr_search_conv.png) |
+| **Sistem (CPU / GPU / bellek)** | **Dosya rafı ve dönüştürme** |
+| ![Sistem (CPU / GPU / bellek)](docs/screenshots/tr_system.png) | ![Dosya rafı ve dönüştürme](docs/screenshots/tr_shelf.png) |
+| **Pano geçmişi** | **Zamanlayıcı ve kronometre** |
+| ![Pano geçmişi](docs/screenshots/tr_clipboard.png) | ![Zamanlayıcı ve kronometre](docs/screenshots/tr_timer.png) |
+| **Hızlı ayarlar ve oyun modu** | **Ekran görüntüsü** |
+| ![Hızlı ayarlar ve oyun modu](docs/screenshots/tr_quick.png) | ![Ekran görüntüsü](docs/screenshots/tr_capture.png) |
+| **Notlar** | **Hatırlatıcılar** |
+| ![Notlar](docs/screenshots/tr_notes.png) | ![Hatırlatıcılar](docs/screenshots/tr_notifications.png) |
+| **Arama** | **Ayarlar: genel** |
+| ![Arama](docs/screenshots/tr_search.png) | ![Ayarlar: genel](docs/screenshots/tr_settings.png) |
+| **Ayarlar: görünüm ve otomatik gizle** | **Ayarlar: sekmeleri sırala, aç/kapat** |
+| ![Ayarlar: görünüm ve otomatik gizle](docs/screenshots/tr_settings_look.png) | ![Ayarlar: sekmeleri sırala, aç/kapat](docs/screenshots/tr_settings_tabs.png) |
+| **Ayarlar: yapay zekâ** |  |
+| ![Ayarlar: yapay zekâ](docs/screenshots/tr_settings_ai.png) |  |
+
+**Otomatik gizle:** gizliyken çentik, ada ya da ince çizgi olarak durur.
+
+![Otomatik gizle](docs/screenshots/tr_autohide.png)
 
 **Temalar:** Mercan, Okyanus, Orman, Gün batımı, Gece ve Açık. Üstüne istediğin vurgu rengi.
 

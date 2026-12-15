@@ -420,14 +420,21 @@ class Island(QWidget):
     def _paint_notch(self, p, r):
         """Gizli durum: siyah centik, icinde kucuk saat / muzik / zamanlayici."""
         rect = QRectF(self.rect())
-        path = _notch_path(rect, min(rect.height() * 0.45, 14))
-        mini = hide_style() == "pill"   # "ada": tema renginde kucuk ada
+        mini = hide_style() == "pill"   # "ada": tema renginde, kenardan ayri yuzen kucuk hap
         if mini:
-            g = QLinearGradient(0, 0, 0, rect.height())
+            cap = QRectF(EAR + 2, 3, rect.width() - 2 * EAR - 4, rect.height() - 5)
+            path = QPainterPath()
+            path.addRoundedRect(cap, cap.height() / 2, cap.height() / 2)
+            g = QLinearGradient(0, cap.top(), 0, cap.bottom())
             g.setColorAt(0, QColor(*theme.PILL[0], max(theme.OPACITY, 235)))
             g.setColorAt(1, QColor(*theme.PILL[1], max(theme.OPACITY, 235)))
             p.fillPath(path, g)
+            edge = QColor(theme.ACCENT)
+            edge.setAlpha(150)
+            p.setPen(QPen(edge, 1.2))
+            p.drawPath(path)
         else:
+            path = _notch_path(rect, min(rect.height() * 0.45, 14))
             p.fillPath(path, QColor(0, 0, 0))
         nw, nh = notch_size()
         if self.width() > nw + 40 or self.height() > nh + 6:
@@ -436,7 +443,7 @@ class Island(QWidget):
                 QTimer.singleShot(0, lambda: self._settle(tucked=True) if self.tucked else None)
             return  # animasyon suruyor, icerigi sonra ciz
         sc = notch_scale()
-        body = QRectF(EAR + 10 * sc, 0, rect.width() - 2 * EAR - 20 * sc, rect.height() - 2)
+        body = QRectF(EAR + 10 * sc, 3 if mini else 0, rect.width() - 2 * EAR - 20 * sc, rect.height() - (5 if mini else 2))
         cy = body.center().y()
         tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
         playing = self.pill.playing

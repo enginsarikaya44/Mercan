@@ -32,21 +32,33 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 
 ## Screenshots
 
-| Music & lyrics | Weather |
+| Music & lyrics | Weather & alerts |
 |---|---|
-| ![Music](docs/screenshots/en_music.png) | ![Weather](docs/screenshots/en_weather.png) |
-| **System (CPU / GPU / memory)** | **AI assistants** |
-| ![System](docs/screenshots/en_system.png) | ![AI](docs/screenshots/en_ai.png) |
-| **Clipboard history** | **File shelf** |
-| ![Clipboard](docs/screenshots/en_clipboard.png) | ![Shelf](docs/screenshots/en_shelf.png) |
-| **Timer & stopwatch** | **Quick settings & game mode** |
-| ![Timer](docs/screenshots/en_timer.png) | ![Quick settings](docs/screenshots/en_quick.png) |
-| **Screenshots** | **Reminders** |
-| ![Screenshots](docs/screenshots/en_capture.png) | ![Notifications](docs/screenshots/en_notifications.png) |
-| **Search** | |
-| ![Search](docs/screenshots/en_search.png) | |
-| **Notes** | **Settings & appearance** |
-| ![Notes](docs/screenshots/en_notes.png) | ![Settings](docs/screenshots/en_settings.png) |
+| ![Music & lyrics](docs/screenshots/en_music.png) | ![Weather & alerts](docs/screenshots/en_weather.png) |
+| **Calendar & to-do** | **Water & break reminders** |
+| ![Calendar & to-do](docs/screenshots/en_calendar.png) | ![Water & break reminders](docs/screenshots/en_health.png) |
+| **AI assistants** | **Ask from the island (Gemini)** |
+| ![AI assistants](docs/screenshots/en_ai.png) | ![Ask from the island (Gemini)](docs/screenshots/en_ai_ask.png) |
+| **Translate** | **Currency & unit converter** |
+| ![Translate](docs/screenshots/en_ai_translate.png) | ![Currency & unit converter](docs/screenshots/en_search_conv.png) |
+| **System (CPU / GPU / memory)** | **File shelf & converting** |
+| ![System (CPU / GPU / memory)](docs/screenshots/en_system.png) | ![File shelf & converting](docs/screenshots/en_shelf.png) |
+| **Clipboard history** | **Timer & stopwatch** |
+| ![Clipboard history](docs/screenshots/en_clipboard.png) | ![Timer & stopwatch](docs/screenshots/en_timer.png) |
+| **Quick settings & game mode** | **Screenshots** |
+| ![Quick settings & game mode](docs/screenshots/en_quick.png) | ![Screenshots](docs/screenshots/en_capture.png) |
+| **Notes** | **Reminders** |
+| ![Notes](docs/screenshots/en_notes.png) | ![Reminders](docs/screenshots/en_notifications.png) |
+| **Search** | **Settings: general** |
+| ![Search](docs/screenshots/en_search.png) | ![Settings: general](docs/screenshots/en_settings.png) |
+| **Settings: look & auto-hide** | **Settings: reorder and hide tabs** |
+| ![Settings: look & auto-hide](docs/screenshots/en_settings_look.png) | ![Settings: reorder and hide tabs](docs/screenshots/en_settings_tabs.png) |
+| **Settings: AI** |  |
+| ![Settings: AI](docs/screenshots/en_settings_ai.png) |  |
+
+**Auto-hide:** when tucked away it can be a notch, a small island or a thin line.
+
+![Auto-hide](docs/screenshots/en_autohide.png)
 
 **Themes:** Coral, Ocean, Forest, Sunset, Midnight and Light, plus any accent colour you like.
 
