@@ -45,6 +45,8 @@ class Context:
         self.sysmon = SystemMonitor()
         self.capture = Capturer(self)
         self.favicons = FaviconLoader()
+        from mercan.updater import Updater
+        self.updater = Updater()
         from mercan.lyrics import LyricsService
         from mercan.timer import TimerService
         from mercan.gamemode import GameMode
@@ -130,6 +132,9 @@ def main():
         menu.clear()
         menu.setStyleSheet(theme.STYLE)
         menu.addAction(t("tray.open"), island.open_panel)
+        if ctx.updater.state == "available" and ctx.updater.info:
+            menu.addAction(t("upd.tray", v=ctx.updater.info["version"]), ctx.updater.install)
+            menu.addSeparator()
         menu.addAction(t("tab.capture"), ctx.capture.area)
         ga = menu.addAction(t("game.title") + (f"  ({ctx.game_hotkey})" if ctx.game_hotkey else ""))
         ga.setCheckable(True)
@@ -141,6 +146,25 @@ def main():
     build_menu()
     ctx.on_language.append(build_menu)
     ctx.game.changed.connect(lambda *_: QTimer.singleShot(0, build_menu))
+
+    # ---- otomatik guncelleme
+    from mercan.updater import installed_mode
+
+    def on_update(code, data):
+        if code == "available":
+            QTimer.singleShot(0, build_menu)
+            if ctx.updater._silent:
+                ctx.notes_center.notify(t("upd.notify_title"), t("upd.notify_body", v=data["version"]))
+                if SETTINGS.data.get("auto_install", True) and installed_mode() and data.get("url"):
+                    try_auto_install()
+
+    def try_auto_install():
+        # panel acikken ya da oyun modundayken kullaniciyi bolme; 10 dk sonra tekrar dene
+        if island.expanded or ctx.game.active:
+            QTimer.singleShot(10 * 60 * 1000, try_auto_install)
+            return
+        ctx.updater.install()
+    ctx.updater.status.connect(on_update)
     tray.setContextMenu(menu)
     tray.activated.connect(lambda r: island.open_panel()
                            if r == QSystemTrayIcon.ActivationReason.Trigger else None)

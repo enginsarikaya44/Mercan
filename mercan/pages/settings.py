@@ -145,6 +145,31 @@ class SettingsPage(QWidget):
 
         self.hotkey = muted("", 11)
         left.addWidget(self.hotkey)
+
+        # ---- guncellemeler
+        left.addSpacing(4)
+        left.addWidget(header(t("upd.title")))
+        urow = QHBoxLayout()
+        self.upd_status = muted("", 11)
+        urow.addWidget(self.upd_status, 1)
+        self.upd_check = QPushButton(t("upd.check"))
+        self.upd_check.clicked.connect(lambda: self.ctx.updater.check(silent=False))
+        urow.addWidget(self.upd_check)
+        self.upd_install = QPushButton(t("upd.install"))
+        self.upd_install.setStyleSheet(f"QPushButton{{background: {theme.ACCENT}; color: {theme.on_accent()};}}")
+        self.upd_install.clicked.connect(self.ctx.updater.install)
+        urow.addWidget(self.upd_install)
+        left.addLayout(urow)
+        self.upd_auto = QCheckBox(t("upd.auto_check"))
+        self.upd_auto.setChecked(bool(SETTINGS.data.get("auto_update", True)))
+        self.upd_auto.toggled.connect(lambda v: self._flag("auto_update", v))
+        self.upd_inst = QCheckBox(t("upd.auto_install"))
+        self.upd_inst.setChecked(bool(SETTINGS.data.get("auto_install", True)))
+        self.upd_inst.toggled.connect(lambda v: self._flag("auto_install", v))
+        left.addWidget(self.upd_auto)
+        left.addWidget(self.upd_inst)
+        self.ctx.updater.status.connect(self._upd)
+        self._upd(self.ctx.updater.state, self.ctx.updater.info)
         left.addStretch(1)
         row = QHBoxLayout()
         data = QPushButton(t("settings.data"))
@@ -300,6 +325,29 @@ class SettingsPage(QWidget):
         row.addWidget(lb)
         parent.addLayout(row)
         return sl, lb
+
+    def _upd(self, code, data):
+        from ..updater import installed_mode
+        v = __version__
+        self.upd_install.setVisible(code == "available")
+        self.upd_check.setEnabled(code not in ("checking", "downloading", "installing"))
+        if code == "checking":
+            txt = t("upd.checking")
+        elif code == "none":
+            txt = t("upd.none", v=v)
+        elif code == "available":
+            txt = t("upd.available", v=data["version"])
+            if not installed_mode():
+                self.upd_install.setToolTip(t("upd.source_mode"))
+        elif code == "downloading":
+            txt = t("upd.downloading", p=data)
+        elif code == "installing":
+            txt = t("upd.installing")
+        elif code == "error":
+            txt = t("upd.no_release") if data == "no_release" else t("upd.error", e=data)
+        else:
+            txt = f"Mercan {v}"
+        self.upd_status.setText(txt)
 
     def _panel_changed(self):
         from .. import config
