@@ -110,6 +110,10 @@ class SettingsPage(QWidget):
         self.auto_fs.setChecked(bool(SETTINGS.data.get("auto_fullscreen", True)))
         self.auto_fs.toggled.connect(lambda v: self._flag("auto_fullscreen", v))
         left.addWidget(self.auto_fs)
+        self.autohide = QCheckBox(t("settings.auto_hide"))
+        self.autohide.setChecked(bool(SETTINGS.data.get("auto_hide", False)))
+        self.autohide.toggled.connect(self._autohide)
+        left.addWidget(self.autohide)
         self.quiet = QCheckBox(t("settings.game_quiet"))
         self.quiet.setChecked(bool(SETTINGS.data.get("game_quiet", True)))
         self.quiet.toggled.connect(lambda v: self._flag("game_quiet", v))
@@ -186,6 +190,20 @@ class SettingsPage(QWidget):
         row.addWidget(self.opacity, 1)
         row.addWidget(self.op_l)
         right.addLayout(row)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(t("settings.pill_size")))
+        self.psize = QSlider(Qt.Orientation.Horizontal)
+        self.psize.setRange(70, 160)
+        self.psize.setSingleStep(5)
+        self.psize.setPageStep(10)
+        self.psize.setValue(int(SETTINGS.data.get("pill_scale", 100)))
+        self.ps_l = muted(f"{self.psize.value()}%", 11)
+        self.ps_l.setFixedWidth(36)
+        self.psize.valueChanged.connect(self._pill_size)
+        row.addWidget(self.psize, 1)
+        row.addWidget(self.ps_l)
+        right.addLayout(row)
         right.addStretch(1)
         root.addLayout(right, 1)
 
@@ -241,6 +259,19 @@ class SettingsPage(QWidget):
         SETTINGS.save()
         if self.ctx.weather.data:
             self.ctx.weather.updated.emit(self.ctx.weather.data)
+
+    def _pill_size(self, v):
+        v = int(round(v / 5) * 5)
+        self.ps_l.setText(f"{v}%")
+        SETTINGS.data["pill_scale"] = v
+        SETTINGS.save()
+        # panel acikken degisir; kapaninca yeni boyutla gorunur
+        self.ctx.island.pill.update()
+
+    def _autohide(self, v):
+        SETTINGS.data["auto_hide"] = v
+        SETTINGS.save()
+        self.ctx.island.apply_pill_settings()
 
     def _flag(self, key, v):
         SETTINGS.data[key] = v

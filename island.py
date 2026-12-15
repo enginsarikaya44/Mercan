@@ -1,7 +1,7 @@
 """Ana pencere: ekranin ustunde hap, uzerine gelince panele donusur."""
 import datetime as dt
 
-from PyQt6.QtCore import (Qt, QRect, QRectF, QPropertyAnimation, QEasingCurve, QTimer, QPoint)
+from PyQt6.QtCore import (Qt, QRect, QRectF, QPropertyAnimation, QEasingCurve, QTimer)
 from PyQt6.QtGui import (QPainter, QPainterPath, QColor, QLinearGradient, QPen, QGuiApplication,
                          QCursor, QFontMetrics)
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget,
@@ -12,12 +12,28 @@ from .config import SETTINGS
 from .i18n import t, lang, set_lang, clock, short_date, long_date
 from .weather import describe, fmt_temp, draw_weather
 
-PILL_W, PILL_H = 340, 36
-PEEK_W = 440
+BASE_PILL_W, BASE_PILL_H, BASE_PEEK_W = 340, 36, 440
+TUCK_W, TUCK_H = 150, 9   # otomatik gizlenince ustte kalan ince tutamac
+
+
+def pill_scale():
+    return max(0.7, min(1.6, SETTINGS.data.get("pill_scale", 100) / 100))
+
+
+def pw():
+    return round(BASE_PILL_W * pill_scale())
+
+
+def ph():
+    return round(BASE_PILL_H * pill_scale())
+
+
+def peekw():
+    return round(BASE_PEEK_W * pill_scale())
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
 TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
-         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 400}
+         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 410}
 
 
 def panel_h(tab):
@@ -80,7 +96,10 @@ class PillView(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         now = dt.datetime.now()
-        r = self.rect().adjusted(16, 0, -14, 0)
+        sc = pill_scale()
+        p.scale(sc, sc)
+        base = QRectF(0, 0, self.width() / sc, self.height() / sc).toRect()
+        r = base.adjusted(16, 0, -14, 0)
         cy = r.center().y()
 
         # sol: saat (AM/PM)
@@ -235,6 +254,7 @@ class Island(QWidget):
         self.expanded = False
         self.pinned = False
         self._peeking = False
+        self.tucked = False
 
         self.pill = PillView(ctx, self)
         self.panel = PanelView(ctx, self)
@@ -249,23 +269,33 @@ class Island(QWidget):
         self._expand_t = QTimer(self, singleShot=True, timeout=self.expand)
         self._collapse_t = QTimer(self, singleShot=True, timeout=self.collapse)
         self._peek_t = QTimer(self, singleShot=True, timeout=self._end_peek)
+        self._tuck_t = QTimer(self, singleShot=True, timeout=self.tuck)
 
-        self.setGeometry(self._rect(PILL_W, PILL_H))
+        self.setGeometry(self._rect(pw(), ph()))
         scr = QGuiApplication.primaryScreen()
         if scr:
             scr.geometryChanged.connect(lambda *_: self.setGeometry(self._current_rect()))
         ctx.notes_center.notified.connect(lambda ti, bo: self.peek(f"{ti}: {bo}" if bo else ti))
+        QTimer.singleShot(3000, self.schedule_tuck)
 
     # ------------------------------------------------------------ geometri
     def _rect(self, w, h):
         scr = QGuiApplication.primaryScreen()
         g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
-        return QRect(g.x() + (g.width() - w) // 2, g.y() + TOP_GAP, w, h)
+        gap = 0 if SETTINGS.data.get("auto_hide", False) else TOP_GAP  # gizlenirken ekranin ust kenarina yapisik
+        return QRect(g.x() + (g.width() - w) // 2, g.y() + gap, w, h)
+
+    def _tuck_rect(self):
+        scr = QGuiApplication.primaryScreen()
+        g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
+        return QRect(g.x() + (g.width() - TUCK_W) // 2, g.y(), TUCK_W, TUCK_H)
 
     def _current_rect(self):
+        if self.tucked:
+            return self._tuck_rect()
         if self.expanded:
             return self._rect(PANEL_W, panel_h(self.panel.current))
-        return self._rect(PEEK_W if self._peeking else PILL_W, PILL_H)
+        return self._rect(peekw() if self._peeking else pw(), ph())
 
     def _animate(self, target):
         self.anim.stop()
@@ -282,10 +312,18 @@ class Island(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if self.tucked and self.height() <= TUCK_H + 1:
+            bar = QRectF(r.center().x() - 36, 2, 72, 5)
+            path = _bg_path(bar, 2.5)
+            c = QColor(*theme.PILL[1], 230)
+            p.fillPath(path, c)
+            p.setPen(QPen(theme.ovc(70), 1))
+            p.drawPath(path)
+            return
         radius = min(r.height() / 2, 24)
         g = QLinearGradient(0, 0, 0, r.height())
-        top, bottom = theme.PILL if r.height() <= PILL_H + 1 else theme.BG
-        alpha = max(theme.OPACITY, 235) if r.height() <= PILL_H + 1 else theme.OPACITY
+        top, bottom = theme.PILL if r.height() <= ph() + 1 else theme.BG
+        alpha = max(theme.OPACITY, 235) if r.height() <= ph() + 1 else theme.OPACITY
         g.setColorAt(0, QColor(*top, alpha))
         g.setColorAt(1, QColor(*bottom, alpha))
         path = _bg_path(r, radius)
@@ -299,6 +337,9 @@ class Island(QWidget):
             self.panel.show_tab(tab)
         if self.expanded:
             return
+        self._tuck_t.stop()
+        if self.tucked:
+            self.tucked = False
         self.expanded = True
         self._peek_t.stop()
         self._peeking = False
@@ -319,7 +360,7 @@ class Island(QWidget):
         self.expanded = False
         self.panel.hide()
         self.pill.show()
-        self._animate(self._rect(PILL_W, PILL_H))
+        self._animate(self._rect(pw(), ph()))
 
     def _typing(self):
         fw = QApplication.focusWidget()
@@ -333,7 +374,46 @@ class Island(QWidget):
         game = getattr(self.ctx, "game", None)
         if not self.expanded and game is not None and game.active and not self._peeking:
             self.hide()
+        elif not self.expanded and not self.tucked and not self._peeking:
+            self.schedule_tuck()
         self.update()
+
+    # ------------------------------------------------------------ otomatik gizle
+    def auto_hide_on(self):
+        return bool(SETTINGS.data.get("auto_hide", False))
+
+    def schedule_tuck(self, ms=None):
+        if not self.auto_hide_on() or self.expanded or self.pinned or self._peeking:
+            return
+        self._tuck_t.start(ms if ms is not None else int(SETTINGS.data.get("auto_hide_delay", 1500)))
+
+    def tuck(self):
+        if (not self.auto_hide_on() or self.expanded or self.pinned or self._peeking or self.tucked
+                or self.geometry().contains(QCursor.pos())):
+            return
+        self.tucked = True
+        self.pill.hide()
+        self._animate(self._tuck_rect())
+
+    def untuck(self):
+        self._tuck_t.stop()
+        if not self.tucked:
+            return
+        self.tucked = False
+        self.pill.show()
+        self._animate(self._rect(pw(), ph()))
+
+    def apply_pill_settings(self):
+        """Boyut ya da otomatik gizle degisince cagrilir."""
+        if self.expanded:
+            return
+        if not self.auto_hide_on() and self.tucked:
+            self.untuck()
+            return
+        if not self.tucked:
+            self._animate(self._rect(peekw() if self._peeking else pw(), ph()))
+        self.pill.update()
+        self.schedule_tuck(1200)
 
     def fit_tab(self):
         """Acikken sekme degisince yuksekligi icerige uydur."""
@@ -382,7 +462,7 @@ class Island(QWidget):
                 self.collapse(force=True)
                 self._peeking = True
                 self.pill.set_peek(t("game.on"))
-                self._animate(self._rect(PEEK_W, PILL_H))
+                self._animate(self._rect(peekw(), ph()))
                 QTimer.singleShot(2200, self._hide_for_game)
             else:
                 self.collapse(force=True)
@@ -391,7 +471,7 @@ class Island(QWidget):
             mon.start()
             self._peeking = False
             self.pill.set_peek(None)
-            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.setGeometry(self._rect(pw(), ph()))
             self.show()
             n = self.ctx.game.take_missed()
             if n:
@@ -403,12 +483,12 @@ class Island(QWidget):
         if self.ctx.game.active and not self.expanded:
             self._peeking = False
             self.pill.set_peek(None)
-            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.setGeometry(self._rect(pw(), ph()))
             self.hide()
 
     def toggle_search(self):
         if not self.isVisible():
-            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.setGeometry(self._rect(pw(), ph()))
             self.show()
         if self.expanded and self.panel.current == "search":
             self.collapse(force=True)
@@ -420,7 +500,7 @@ class Island(QWidget):
 
     def open_panel(self, tab=None):
         if not self.isVisible():
-            self.setGeometry(self._rect(PILL_W, PILL_H))
+            self.setGeometry(self._rect(pw(), ph()))
             self.show()
         self.expand(tab)
         self.raise_()
@@ -434,20 +514,27 @@ class Island(QWidget):
             return
         if self.expanded or not self.isVisible():
             return
+        self._tuck_t.stop()
+        if self.tucked:
+            self.tucked = False
+            self.pill.show()
         self._peeking = True
         self.pill.set_peek(text)
-        self._animate(self._rect(PEEK_W, PILL_H))
+        self._animate(self._rect(peekw(), ph()))
         self._peek_t.start(4500)
 
     def _end_peek(self):
         self._peeking = False
         self.pill.set_peek(None)
         if not self.expanded:
-            self._animate(self._rect(PILL_W, PILL_H))
+            self._animate(self._rect(pw(), ph()))
 
     # ------------------------------------------------------------ olaylar
     def enterEvent(self, e):
         self._collapse_t.stop()
+        self._tuck_t.stop()
+        if self.tucked:
+            self.untuck()
         self.ctx.capture.remember_foreground()
         if not self.expanded:
             self._expand_t.start(int(SETTINGS.data.get("hover_delay", 150)))
@@ -457,6 +544,8 @@ class Island(QWidget):
         self._expand_t.stop()
         if self.expanded:
             self._collapse_t.start(int(SETTINGS.data.get("collapse_delay", 450)))
+        else:
+            self.schedule_tuck()
         super().leaveEvent(e)
 
     def changeEvent(self, e):

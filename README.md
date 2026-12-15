@@ -66,13 +66,13 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 - **Timer & stopwatch**: presets from 1 minute to 1 hour or any custom time (`7:30`, `12`, `90s`), pause, +1 min; a stopwatch with laps. The countdown also shows in the pill, keeps running after a restart and notifies you when it ends.
 - **Game & full-screen mode**: the island hides itself while a full-screen game, video or presentation is in front on the main display. Turn it on by hand with **Ctrl+Alt+G**, the tray menu or Quick settings. Notification sounds and pop-ups are held and you get a summary afterwards; the system monitor pauses to save resources.
 - **Notes** and **reminders**: `10m tea`, `18:30 meeting`, `tomorrow 09:00 dentist`.
-- **Appearance**: 6 themes, accent colour and opacity. **Language**: English / Türkçe, switches instantly.
+- **Appearance**: 6 themes, accent colour, opacity and an adjustable pill size (70–160%). **Auto-hide** tucks the pill into a thin handle at the top edge; it slides back out when the mouse reaches it, or when a notification arrives. **Language**: English / Türkçe, switches instantly.
 
 ## Installation
 
 ### Installer (recommended)
 
-Run **`installer_yap.bat`**. It installs the Python packages, builds `Mercan.exe`, installs Inno Setup through winget if it's missing, and produces **`dist\Mercan-Setup-0.5.0.exe`**.
+Run **`installer_yap.bat`**. It installs the Python packages, builds `Mercan.exe`, installs Inno Setup through winget if it's missing, and produces **`dist\Mercan-Setup-0.6.0.exe`**.
 
 - No admin rights needed (installs to `%LOCALAPPDATA%\Programs\Mercan`)
 - Start menu shortcut, optional desktop shortcut and "Start with Windows"

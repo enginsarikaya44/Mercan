@@ -181,6 +181,9 @@ STRINGS = {
     "settings.auto_fs": ("Tam ekran uygulamada (oyun, video) adayı gizle", "Hide the island in full-screen apps (games, video)"),
     "settings.game_quiet": ("Oyun modunda bildirim sesini ve mesajlarını ertele", "Hold notification sounds and pop-ups in game mode"),
     "quick.game": ("Oyun modu", "Game mode"),
+    "settings.pill_size": ("Hap boyutu", "Pill size"),
+    "settings.auto_hide": ("Otomatik gizle (fare üst kenara gelince açılır)", "Auto-hide (shows when the mouse reaches the top edge)"),
+    "settings.auto_hide_delay": ("Gizlenme gecikmesi", "Hide delay"),
     "tray.open": ("Adayı aç", "Open island"),
     "tray.quit": ("Çık", "Quit"),
 }

@@ -64,13 +64,13 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 - **Zamanlayıcı ve kronometre**: 1 dakikadan 1 saate hazır süreler ya da istediğin süre (`7:30`, `12`, `90sn`), duraklat, +1 dk; turlu kronometre. Geri sayım hapta da görünür, uygulama kapanıp açılsa da devam eder, bitince bildirim verir.
 - **Oyun ve tam ekran modu**: ana ekranda tam ekran bir oyun, video ya da sunum öndeyken ada kendini gizler. **Ctrl+Alt+G**, tepsi menüsü ya da Hızlı ayarlar'dan elle de açılır. Bildirim sesleri ve mesajları ertelenir, mod kapanınca özet gelir; sistem izleme kaynak harcamamak için durur.
 - **Notlar** ve **hatırlatıcılar**: `10dk çay`, `18:30 toplantı`, `yarın 09:00 dişçi`.
-- **Görünüm**: 6 tema, vurgu rengi, opaklık. **Dil**: Türkçe / English, anında değişir.
+- **Görünüm**: 6 tema, vurgu rengi, opaklık ve ayarlanabilir hap boyutu (%70–160). **Otomatik gizle** açıkken hap ekranın üst kenarında ince bir tutamaca dönüşür; fare oraya gelince ya da bildirim gelince geri çıkar. **Dil**: Türkçe / English, anında değişir.
 
 ## Kurulum
 
 ### Kurulum dosyası (önerilen)
 
-**`installer_yap.bat`** dosyasını çalıştır. Python paketlerini kurar, `Mercan.exe`'yi oluşturur, Inno Setup yoksa winget ile kurar ve **`dist\Mercan-Setup-0.5.0.exe`** üretir.
+**`installer_yap.bat`** dosyasını çalıştır. Python paketlerini kurar, `Mercan.exe`'yi oluşturur, Inno Setup yoksa winget ile kurar ve **`dist\Mercan-Setup-0.6.0.exe`** üretir.
 
 - Yönetici izni istemez (`%LOCALAPPDATA%\Programs\Mercan` içine kurar)
 - Başlat menüsü kısayolu, isteğe bağlı masaüstü kısayolu ve "Windows açılınca başlat"
