@@ -215,6 +215,9 @@ class SettingsPage(QWidget):
         row.addWidget(self.psize, 1)
         row.addWidget(self.ps_l)
         right.addLayout(row)
+
+        self.pwidth, self.pw_l = self._slider_row(right, t("settings.pill_width"), "pill_width", 70, 160)
+        self.csize, self.cs_l = self._slider_row(right, t("settings.clock_size"), "clock_scale", 80, 160)
         right.addStretch(1)
         root.addLayout(right, 1)
 
@@ -271,13 +274,36 @@ class SettingsPage(QWidget):
         if self.ctx.weather.data:
             self.ctx.weather.updated.emit(self.ctx.weather.data)
 
+    def _slider_row(self, parent, label, key, lo, hi):
+        row = QHBoxLayout()
+        row.addWidget(QLabel(label))
+        sl = QSlider(Qt.Orientation.Horizontal)
+        sl.setRange(lo, hi)
+        sl.setSingleStep(5)
+        sl.setPageStep(10)
+        sl.setValue(int(SETTINGS.data.get(key, 100)))
+        lb = muted(f"{sl.value()}%", 11)
+        lb.setFixedWidth(36)
+
+        def changed(v, key=key, lb=lb):
+            v = int(round(v / 5) * 5)
+            lb.setText(f"{v}%")
+            SETTINGS.data[key] = v
+            SETTINGS.save()
+            self.ctx.island.apply_pill_settings()
+        sl.valueChanged.connect(changed)
+        row.addWidget(sl, 1)
+        row.addWidget(lb)
+        parent.addLayout(row)
+        return sl, lb
+
     def _pill_size(self, v):
         v = int(round(v / 5) * 5)
         self.ps_l.setText(f"{v}%")
         SETTINGS.data["pill_scale"] = v
         SETTINGS.save()
         # panel acikken degisir; kapaninca yeni boyutla gorunur
-        self.ctx.island.pill.update()
+        self.ctx.island.apply_pill_settings()
 
     def _hide_style(self):
         SETTINGS.data["hide_style"] = self.hstyle.currentData()

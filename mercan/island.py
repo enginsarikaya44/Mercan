@@ -22,8 +22,16 @@ def pill_scale():
     return max(0.7, min(1.6, SETTINGS.data.get("pill_scale", 100) / 100))
 
 
+def width_scale():
+    return max(0.7, min(1.6, SETTINGS.data.get("pill_width", 100) / 100))
+
+
+def clock_scale():
+    return max(0.8, min(1.6, SETTINGS.data.get("clock_scale", 100) / 100))
+
+
 def pw():
-    return round(BASE_PILL_W * pill_scale())
+    return round(BASE_PILL_W * pill_scale() * width_scale())
 
 
 def ph():
@@ -31,7 +39,7 @@ def ph():
 
 
 def peekw():
-    return round(BASE_PEEK_W * pill_scale())
+    return round(BASE_PEEK_W * pill_scale() * width_scale())
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
 TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
@@ -77,7 +85,7 @@ def hide_style():
 
 def notch_size():
     sc = pill_scale()
-    return round(NOTCH_W * sc) + 2 * EAR, round(NOTCH_H * sc)
+    return round(NOTCH_W * sc * width_scale()) + 2 * EAR, round(NOTCH_H * sc)
 
 
 # ====================================================================== hap
@@ -134,7 +142,7 @@ class PillView(QWidget):
         cy = r.center().y()
 
         # sol: saat (AM/PM)
-        p.setFont(theme.ui_font(12, bold=True))
+        p.setFont(theme.ui_font(round(14 * clock_scale()), bold=True))
         p.setPen(QColor(theme.TEXT))
         ck = clock(now)
         cw = QFontMetrics(p.font()).horizontalAdvance(ck)
@@ -392,7 +400,7 @@ class Island(QWidget):
         cy = body.center().y()
         tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
         playing = self.pill.playing
-        p.setFont(theme.ui_font(max(9, round(11 * sc)), bold=True))
+        p.setFont(theme.ui_font(max(10, round(13 * sc * clock_scale())), bold=True))
         if tt:
             p.setPen(QColor(theme.ACCENT))
             p.drawText(body, Qt.AlignmentFlag.AlignCenter, "⏱ " + tt)
