@@ -383,6 +383,9 @@ class Island(QWidget):
         p.fillPath(path, QColor(0, 0, 0))
         nw, nh = notch_size()
         if self.width() > nw + 40 or self.height() > nh + 6:
+            if self.anim.state() != self.anim.State.Running:
+                # animasyon yokken boyut takili kalmis: centik boyutuna oturt
+                QTimer.singleShot(0, lambda: self._settle(tucked=True) if self.tucked else None)
             return  # animasyon suruyor, icerigi sonra ciz
         sc = pill_scale()
         body = QRectF(EAR + 10 * sc, 0, rect.width() - 2 * EAR - 20 * sc, rect.height() - 2)
@@ -542,13 +545,36 @@ class Island(QWidget):
             self.panel.hide()
         self.pill.update()
 
+    def _settle(self, tucked):
+        """Durumu ve boyutu animasyonsuz, tutarli hale getirir (gizle/goster gecislerinden sonra)."""
+        self.anim.stop()
+        self._tuck_t.stop()
+        self._peek_t.stop()
+        self._peeking = False
+        self.pill.set_peek(None)
+        self.tucked = bool(tucked) and self.auto_hide_on() and not self.expanded
+        if self.tucked:
+            self.pill.hide()
+            self.setGeometry(self._tuck_rect())
+            if hide_style() == "notch":
+                self._notch_t.start()
+        else:
+            self._notch_t.stop()
+            self.pill.show()
+            self.setGeometry(self._rect(pw(), ph()))
+        self.update()
+
     def on_game_mode(self, active, reason):
         mon = self.ctx.sysmon._t
         if active:
             mon.stop()
+            self._tuck_t.stop()
+            self._notch_t.stop()
             if reason == "manual" and self.isVisible():
                 # once kisa bir mesaj goster, sonra gizlen
                 self.collapse(force=True)
+                self.tucked = False
+                self.pill.show()
                 self._peeking = True
                 self.pill.set_peek(t("game.on"))
                 self._animate(self._rect(peekw(), ph()))
@@ -558,26 +584,21 @@ class Island(QWidget):
                 self.hide()
         else:
             mon.start()
-            self._peeking = False
-            self.pill.set_peek(None)
-            self.setGeometry(self._rect(pw(), ph()))
+            # otomatik gizle aciksa centik olarak, degilse hap olarak geri gel
+            self._settle(tucked=self.auto_hide_on())
             self.show()
             n = self.ctx.game.take_missed()
             if n:
                 QTimer.singleShot(400, lambda: self.peek(t("game.missed", n=n)))
-            elif reason == "" and self.ctx.game.manual is False:
-                pass
 
     def _hide_for_game(self):
         if self.ctx.game.active and not self.expanded:
-            self._peeking = False
-            self.pill.set_peek(None)
-            self.setGeometry(self._rect(pw(), ph()))
+            self._settle(tucked=False)
             self.hide()
 
     def toggle_search(self):
         if not self.isVisible():
-            self.setGeometry(self._rect(pw(), ph()))
+            self._settle(tucked=False)
             self.show()
         if self.expanded and self.panel.current == "search":
             self.collapse(force=True)
@@ -589,7 +610,7 @@ class Island(QWidget):
 
     def open_panel(self, tab=None):
         if not self.isVisible():
-            self.setGeometry(self._rect(pw(), ph()))
+            self._settle(tucked=False)
             self.show()
         self.expand(tab)
         self.raise_()
