@@ -114,6 +114,17 @@ class SettingsPage(QWidget):
         self.autohide.setChecked(bool(SETTINGS.data.get("auto_hide", False)))
         self.autohide.toggled.connect(self._autohide)
         left.addWidget(self.autohide)
+        row = QHBoxLayout()
+        row.setContentsMargins(26, 0, 0, 0)
+        row.addWidget(QLabel(t("settings.hide_style")))
+        self.hstyle = QComboBox()
+        self.hstyle.addItem(t("settings.hide_notch"), "notch")
+        self.hstyle.addItem(t("settings.hide_line"), "line")
+        self.hstyle.setCurrentIndex(0 if SETTINGS.data.get("hide_style", "notch") == "notch" else 1)
+        self.hstyle.currentIndexChanged.connect(self._hide_style)
+        row.addWidget(self.hstyle)
+        row.addStretch(1)
+        left.addLayout(row)
         self.quiet = QCheckBox(t("settings.game_quiet"))
         self.quiet.setChecked(bool(SETTINGS.data.get("game_quiet", True)))
         self.quiet.toggled.connect(lambda v: self._flag("game_quiet", v))
@@ -267,6 +278,11 @@ class SettingsPage(QWidget):
         SETTINGS.save()
         # panel acikken degisir; kapaninca yeni boyutla gorunur
         self.ctx.island.pill.update()
+
+    def _hide_style(self):
+        SETTINGS.data["hide_style"] = self.hstyle.currentData()
+        SETTINGS.save()
+        self.ctx.island.apply_pill_settings()
 
     def _autohide(self, v):
         SETTINGS.data["auto_hide"] = v

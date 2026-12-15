@@ -13,7 +13,9 @@ from .i18n import t, lang, set_lang, clock, short_date, long_date
 from .weather import describe, fmt_temp, draw_weather
 
 BASE_PILL_W, BASE_PILL_H, BASE_PEEK_W = 340, 36, 440
-TUCK_W, TUCK_H = 150, 9   # otomatik gizlenince ustte kalan ince tutamac
+TUCK_W, TUCK_H = 150, 9   # "ince cizgi" stili: ustte kalan tutamac
+NOTCH_W, NOTCH_H = 190, 30  # "centik" stili (hap boyutuyla olceklenir)
+EAR = 9                     # centigin ekran kenarina kivrilan omuzlari
 
 
 def pill_scale():
@@ -33,7 +35,7 @@ def peekw():
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
 TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
-         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 410}
+         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 440}
 
 
 def panel_h(tab):
@@ -48,6 +50,34 @@ def _bg_path(rect: QRectF, radius):
     path = QPainterPath()
     path.addRoundedRect(rect, radius, radius)
     return path
+
+
+def _notch_path(rect: QRectF, radius, ear=EAR):
+    """Ust kenari duz, alt kosesi yuvarlak; yanlarda ekran kenarina kivrilan omuzlar."""
+    x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
+    h = y1 - y0
+    ear = min(ear, h / 2)
+    radius = max(0.0, min(radius, h - ear, (x1 - x0 - 2 * ear) / 2))
+    p = QPainterPath()
+    p.moveTo(x0, y0)
+    p.quadTo(x0 + ear, y0, x0 + ear, y0 + ear)
+    p.lineTo(x0 + ear, y1 - radius)
+    p.quadTo(x0 + ear, y1, x0 + ear + radius, y1)
+    p.lineTo(x1 - ear - radius, y1)
+    p.quadTo(x1 - ear, y1, x1 - ear, y1 - radius)
+    p.lineTo(x1 - ear, y0 + ear)
+    p.quadTo(x1 - ear, y0, x1, y0)
+    p.closeSubpath()
+    return p
+
+
+def hide_style():
+    return SETTINGS.data.get("hide_style", "notch")
+
+
+def notch_size():
+    sc = pill_scale()
+    return round(NOTCH_W * sc) + 2 * EAR, round(NOTCH_H * sc)
 
 
 # ====================================================================== hap
@@ -99,7 +129,8 @@ class PillView(QWidget):
         sc = pill_scale()
         p.scale(sc, sc)
         base = QRectF(0, 0, self.width() / sc, self.height() / sc).toRect()
-        r = base.adjusted(16, 0, -14, 0)
+        ear = EAR / sc if (SETTINGS.data.get("auto_hide", False) and hide_style() == "notch") else 0
+        r = base.adjusted(int(16 + ear), 0, int(-14 - ear), 0)
         cy = r.center().y()
 
         # sol: saat (AM/PM)
@@ -270,6 +301,7 @@ class Island(QWidget):
         self._collapse_t = QTimer(self, singleShot=True, timeout=self.collapse)
         self._peek_t = QTimer(self, singleShot=True, timeout=self._end_peek)
         self._tuck_t = QTimer(self, singleShot=True, timeout=self.tuck)
+        self._notch_t = QTimer(self, interval=150, timeout=self._notch_tick)
 
         self.setGeometry(self._rect(pw(), ph()))
         scr = QGuiApplication.primaryScreen()
@@ -288,7 +320,11 @@ class Island(QWidget):
     def _tuck_rect(self):
         scr = QGuiApplication.primaryScreen()
         g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
-        return QRect(g.x() + (g.width() - TUCK_W) // 2, g.y(), TUCK_W, TUCK_H)
+        if hide_style() == "notch":
+            w, h = notch_size()
+        else:
+            w, h = TUCK_W, TUCK_H
+        return QRect(g.x() + (g.width() - w) // 2, g.y(), w, h)
 
     def _current_rect(self):
         if self.tucked:
@@ -312,6 +348,10 @@ class Island(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        flush = bool(SETTINGS.data.get("auto_hide", False)) and hide_style() == "notch"
+        if self.tucked and flush:
+            self._paint_notch(p, r)
+            return
         if self.tucked and self.height() <= TUCK_H + 1:
             bar = QRectF(r.center().x() - 36, 2, 72, 5)
             path = _bg_path(bar, 2.5)
@@ -326,10 +366,45 @@ class Island(QWidget):
         alpha = max(theme.OPACITY, 235) if r.height() <= ph() + 1 else theme.OPACITY
         g.setColorAt(0, QColor(*top, alpha))
         g.setColorAt(1, QColor(*bottom, alpha))
+        if flush:
+            # centikten buyuyormus gibi: ust kenar ekrana yapisik ve duz
+            path = _notch_path(QRectF(self.rect()), radius)
+            p.fillPath(path, g)
+            return
         path = _bg_path(r, radius)
         p.fillPath(path, g)
         p.setPen(QPen(theme.ovc(40), 1))
         p.drawPath(path)
+
+    def _paint_notch(self, p, r):
+        """Gizli durum: siyah centik, icinde kucuk saat / muzik / zamanlayici."""
+        rect = QRectF(self.rect())
+        path = _notch_path(rect, min(rect.height() * 0.45, 14))
+        p.fillPath(path, QColor(0, 0, 0))
+        nw, nh = notch_size()
+        if self.width() > nw + 40 or self.height() > nh + 6:
+            return  # animasyon suruyor, icerigi sonra ciz
+        sc = pill_scale()
+        body = QRectF(EAR + 10 * sc, 0, rect.width() - 2 * EAR - 20 * sc, rect.height() - 2)
+        cy = body.center().y()
+        tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
+        playing = self.pill.playing
+        p.setFont(theme.ui_font(max(9, round(11 * sc)), bold=True))
+        if tt:
+            p.setPen(QColor(theme.ACCENT))
+            p.drawText(body, Qt.AlignmentFlag.AlignCenter, "⏱ " + tt)
+            return
+        p.setPen(QColor(235, 235, 240))
+        ck = clock(dt.datetime.now())
+        if playing:
+            p.drawText(body, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, ck)
+            ph_ = self.pill._phase
+            bx = body.right() - 16 * sc
+            for i in range(4):
+                h = (4 + ((ph_ * (i + 2) * 7 + i * 13) % 9)) * sc
+                p.fillRect(QRectF(bx + i * 4 * sc, cy - h / 2, 2.2 * sc, h), QColor(theme.ACCENT_2))
+        else:
+            p.drawText(body, Qt.AlignmentFlag.AlignCenter, ck)
 
     # ------------------------------------------------------------ ac / kapa
     def expand(self, tab=None):
@@ -387,6 +462,12 @@ class Island(QWidget):
             return
         self._tuck_t.start(ms if ms is not None else int(SETTINGS.data.get("auto_hide_delay", 1500)))
 
+    def _notch_tick(self):
+        if self.tucked and self.isVisible():
+            self.update()
+        else:
+            self._notch_t.stop()
+
     def tuck(self):
         if (not self.auto_hide_on() or self.expanded or self.pinned or self._peeking or self.tucked
                 or self.geometry().contains(QCursor.pos())):
@@ -394,6 +475,8 @@ class Island(QWidget):
         self.tucked = True
         self.pill.hide()
         self._animate(self._tuck_rect())
+        if hide_style() == "notch":
+            self._notch_t.start()
 
     def untuck(self):
         self._tuck_t.stop()
@@ -409,6 +492,12 @@ class Island(QWidget):
             return
         if not self.auto_hide_on() and self.tucked:
             self.untuck()
+            return
+        if self.tucked:
+            self._animate(self._tuck_rect())
+            if hide_style() == "notch":
+                self._notch_t.start()
+            self.update()
             return
         if not self.tucked:
             self._animate(self._rect(peekw() if self._peeking else pw(), ph()))

@@ -3,8 +3,20 @@
 ; Derleme: installer_yap.bat  ya da  ISCC installer\mercan.iss
 
 #define AppName "Mercan"
+
+; --- Eski exe'yi paketlememek icin guvenlik kontrolu -------------------------
+; installer_yap.bat ve GitHub Actions surumu /DAppVersion=... ile verir ve exe'yi
+; her seferinde yeniden derler. Bu betik Inno Setup'ta elle derlenirse surum
+; dist\Mercan\VERSION.txt'den okunur; o dosya yoksa exe eski demektir ve
+; kurulum dosyasi olusturulmaz.
 #ifndef AppVersion
-  #define AppVersion "0.6.0"
+  #define VerPath AddBackslash(SourcePath) + "..\dist\Mercan\VERSION.txt"
+  #if !FileExists(VerPath)
+    #error "Mercan.exe guncel degil (dist\Mercan\VERSION.txt yok). Kurulum dosyasini installer_yap.bat ile olustur."
+  #endif
+  #define VerHandle FileOpen(VerPath)
+  #define AppVersion Trim(FileRead(VerHandle))
+  #expr FileClose(VerHandle)
 #endif
 #define AppExe "Mercan.exe"
 
