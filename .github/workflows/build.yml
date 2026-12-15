@@ -1,0 +1,35 @@
+# GitHub'a yuklersen her push'ta Windows'ta Mercan-Setup.exe uretir (Actions > Artifacts).
+name: Build installer
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Paketler
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: PyInstaller
+        run: >
+          pyinstaller --noconfirm --windowed --name Mercan --icon assets\mercan.ico
+          --collect-submodules winrt --collect-submodules pycaw
+          --collect-submodules screen_brightness_control
+          --hidden-import win32pdh --hidden-import pythoncom main.py
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $ver = python -c "import mercan;print(mercan.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" installer\mercan.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mercan-Setup
+          path: dist/Mercan-Setup-*.exe
