@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QCo
                              QLabel, QPushButton, QApplication, QColorDialog, QAbstractButton)
 
 from .. import system, theme, __version__
-from ..config import SETTINGS, DATA_DIR, IS_WIN, set_autostart
+from ..config import SETTINGS, DATA_DIR, IS_WIN, set_autostart, restart_app
 from ..i18n import t, lang
 from . import muted, header
 
@@ -202,22 +202,21 @@ class SettingsPage(QWidget):
         row.addWidget(self.op_l)
         right.addLayout(row)
 
-        row = QHBoxLayout()
-        row.addWidget(QLabel(t("settings.pill_size")))
-        self.psize = QSlider(Qt.Orientation.Horizontal)
-        self.psize.setRange(70, 160)
-        self.psize.setSingleStep(5)
-        self.psize.setPageStep(10)
-        self.psize.setValue(int(SETTINGS.data.get("pill_scale", 100)))
-        self.ps_l = muted(f"{self.psize.value()}%", 11)
-        self.ps_l.setFixedWidth(36)
-        self.psize.valueChanged.connect(self._pill_size)
-        row.addWidget(self.psize, 1)
-        row.addWidget(self.ps_l)
-        right.addLayout(row)
-
-        self.pwidth, self.pw_l = self._slider_row(right, t("settings.pill_width"), "pill_width", 70, 160)
-        self.csize, self.cs_l = self._slider_row(right, t("settings.clock_size"), "clock_scale", 80, 160)
+        right.addSpacing(4)
+        right.addWidget(header(t("settings.sizes")))
+        self._slider_row(right, t("settings.pill_size"), "pill_scale", 70, 160)
+        self._slider_row(right, t("settings.pill_width"), "pill_width", 70, 160)
+        self._slider_row(right, t("settings.clock_size"), "clock_scale", 80, 160)
+        self._slider_row(right, t("settings.notch_size"), "notch_scale", 70, 160)
+        self.panel_sl, _ = self._slider_row(right, t("settings.panel_size"), "panel_scale", 80, 150, live=False)
+        prow = QHBoxLayout()
+        self.panel_hint = muted(t("settings.panel_hint"), 11)
+        prow.addWidget(self.panel_hint, 1)
+        self.restart_b = QPushButton(t("settings.restart_apply"))
+        self.restart_b.clicked.connect(restart_app)
+        prow.addWidget(self.restart_b)
+        right.addLayout(prow)
+        self._panel_changed()
         right.addStretch(1)
         root.addLayout(right, 1)
 
@@ -274,9 +273,11 @@ class SettingsPage(QWidget):
         if self.ctx.weather.data:
             self.ctx.weather.updated.emit(self.ctx.weather.data)
 
-    def _slider_row(self, parent, label, key, lo, hi):
+    def _slider_row(self, parent, label, key, lo, hi, live=True):
         row = QHBoxLayout()
-        row.addWidget(QLabel(label))
+        lab = QLabel(label)
+        lab.setFixedWidth(110)
+        row.addWidget(lab)
         sl = QSlider(Qt.Orientation.Horizontal)
         sl.setRange(lo, hi)
         sl.setSingleStep(5)
@@ -290,20 +291,21 @@ class SettingsPage(QWidget):
             lb.setText(f"{v}%")
             SETTINGS.data[key] = v
             SETTINGS.save()
-            self.ctx.island.apply_pill_settings()
+            if live:
+                self.ctx.island.apply_pill_settings()
+            else:
+                self._panel_changed()
         sl.valueChanged.connect(changed)
         row.addWidget(sl, 1)
         row.addWidget(lb)
         parent.addLayout(row)
         return sl, lb
 
-    def _pill_size(self, v):
-        v = int(round(v / 5) * 5)
-        self.ps_l.setText(f"{v}%")
-        SETTINGS.data["pill_scale"] = v
-        SETTINGS.save()
-        # panel acikken degisir; kapaninca yeni boyutla gorunur
-        self.ctx.island.apply_pill_settings()
+    def _panel_changed(self):
+        from .. import config
+        pending = int(SETTINGS.data.get("panel_scale", 100)) != round(config.APPLIED_PANEL_SCALE * 100)
+        self.restart_b.setVisible(pending)
+        self.panel_hint.setVisible(pending)
 
     def _hide_style(self):
         SETTINGS.data["hide_style"] = self.hstyle.currentData()

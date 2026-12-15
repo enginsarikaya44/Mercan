@@ -96,3 +96,33 @@ def set_autostart(enabled: bool):
         return True
     except OSError:
         return False
+
+
+# Panel olcegi uygulama acilirken QT_SCALE_FACTOR ile uygulanir (canli degistirilemez).
+APPLIED_PANEL_SCALE = 1.0
+
+
+def apply_panel_scale_env():
+    """QApplication olusturulmadan once cagrilir."""
+    global APPLIED_PANEL_SCALE
+    v = max(80, min(150, int(SETTINGS.data.get("panel_scale", 100))))
+    APPLIED_PANEL_SCALE = v / 100
+    if v != 100:
+        os.environ["QT_SCALE_FACTOR"] = str(APPLIED_PANEL_SCALE)
+    else:
+        os.environ.pop("QT_SCALE_FACTOR", None)
+
+
+def restart_app():
+    """Mercan'i kapatip yeniden baslatir (yeni kopya eskisinin kapanmasini bekler)."""
+    from PyQt6.QtCore import QProcess
+    from PyQt6.QtWidgets import QApplication
+    if getattr(sys, "frozen", False):
+        prog, args = sys.executable, ["--restart"]
+    else:
+        exe = Path(sys.executable)
+        pyw = exe.with_name("pythonw.exe")
+        prog = str(pyw if pyw.exists() else exe)
+        args = [str(Path(__file__).resolve().parent.parent / "main.py"), "--restart"]
+    QProcess.startDetached(prog, args)
+    QApplication.quit()

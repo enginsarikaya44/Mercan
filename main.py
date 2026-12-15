@@ -8,7 +8,7 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 
 from mercan import theme
-from mercan.config import DATA_DIR, IS_WIN, APP_NAME, SETTINGS, set_autostart
+from mercan.config import DATA_DIR, IS_WIN, APP_NAME, SETTINGS, set_autostart, apply_panel_scale_env
 from mercan.i18n import t
 
 SERVER_NAME = "Mercan-single-instance"
@@ -73,6 +73,7 @@ def main():
         except Exception:
             pass
 
+    apply_panel_scale_env()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setQuitOnLastWindowClosed(False)
@@ -80,6 +81,16 @@ def main():
     app.setFont(theme.ui_font(13))
 
     # tek kopya: ikinci kopya ilkini acar ve cikar
+    if "--restart" in sys.argv:
+        # yeniden baslatma: eski kopyanin kapanmasini bekle
+        import time
+        for _ in range(60):
+            probe = QLocalSocket()
+            probe.connectToServer(SERVER_NAME)
+            if not probe.waitForConnected(100):
+                break
+            probe.abort()
+            time.sleep(0.1)
     sock = QLocalSocket()
     sock.connectToServer(SERVER_NAME)
     if sock.waitForConnected(300):

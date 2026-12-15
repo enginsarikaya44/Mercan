@@ -18,8 +18,18 @@ NOTCH_W, NOTCH_H = 190, 30  # "centik" stili (hap boyutuyla olceklenir)
 EAR = 9                     # centigin ekran kenarina kivrilan omuzlari
 
 
+def _panel_factor():
+    from . import config
+    return config.APPLIED_PANEL_SCALE or 1.0
+
+
 def pill_scale():
-    return max(0.7, min(1.6, SETTINGS.data.get("pill_scale", 100) / 100))
+    """Hap olcegi. Panel olcegi tum uygulamayi buyuttugu icin hap bundan bagimsiz kalsin diye bolunur."""
+    return max(0.7, min(1.6, SETTINGS.data.get("pill_scale", 100) / 100)) / _panel_factor()
+
+
+def notch_scale():
+    return max(0.7, min(1.6, SETTINGS.data.get("notch_scale", 100) / 100)) / _panel_factor()
 
 
 def width_scale():
@@ -43,7 +53,7 @@ def peekw():
 PANEL_W = 700
 # Sekmeye gore panel yuksekligi: icerik kadar, bos alan kalmasin
 TAB_H = {"timer": 292, "music": 262, "search": 360, "ai": 290, "weather": 320, "system": 380, "capture": 340,
-         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 440}
+         "clipboard": 380, "shelf": 330, "quick": 320, "notes": 340, "notifications": 350, "settings": 520}
 
 
 def panel_h(tab):
@@ -84,8 +94,8 @@ def hide_style():
 
 
 def notch_size():
-    sc = pill_scale()
-    return round(NOTCH_W * sc * width_scale()) + 2 * EAR, round(NOTCH_H * sc)
+    sc = notch_scale()
+    return round(NOTCH_W * sc) + 2 * EAR, round(NOTCH_H * sc)
 
 
 # ====================================================================== hap
@@ -395,7 +405,7 @@ class Island(QWidget):
                 # animasyon yokken boyut takili kalmis: centik boyutuna oturt
                 QTimer.singleShot(0, lambda: self._settle(tucked=True) if self.tucked else None)
             return  # animasyon suruyor, icerigi sonra ciz
-        sc = pill_scale()
+        sc = notch_scale()
         body = QRectF(EAR + 10 * sc, 0, rect.width() - 2 * EAR - 20 * sc, rect.height() - 2)
         cy = body.center().y()
         tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
