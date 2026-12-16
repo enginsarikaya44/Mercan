@@ -243,6 +243,18 @@ class SettingsPage(QWidget):
 
         right = QVBoxLayout()
         right.setSpacing(6)
+        mrow = QHBoxLayout()
+        mrow.addWidget(QLabel(t("settings.monitor")))
+        self.monitor = QComboBox()
+        self.monitor.setToolTip(t("settings.monitor_tip"))
+        self.monitor.currentIndexChanged.connect(self._monitor)
+        mrow.addWidget(self.monitor, 1)
+        right.addLayout(mrow)
+        self._fill_monitors()
+        app = QApplication.instance()
+        app.screenAdded.connect(lambda *_: QTimer.singleShot(400, self._fill_monitors))
+        app.screenRemoved.connect(lambda *_: QTimer.singleShot(400, self._fill_monitors))
+        right.addSpacing(4)
         self.autohide = QCheckBox(t("settings.auto_hide"))
         self.autohide.setChecked(bool(SETTINGS.data.get("auto_hide", False)))
         self.autohide.toggled.connect(self._autohide)
@@ -292,6 +304,34 @@ class SettingsPage(QWidget):
 
         cur = SETTINGS.data.get("settings_sub", "general")
         self._sub(self.SUBS.index(cur) if cur in self.SUBS else 0)
+
+    def _fill_monitors(self):
+        from ..island import screen_id, screen_label, monitor_mode
+        cur = monitor_mode()
+        self.monitor.blockSignals(True)
+        self.monitor.clear()
+        self.monitor.addItem(t("settings.mon_primary"), "primary")
+        self.monitor.addItem(t("settings.mon_follow"), "follow")
+        screens = QApplication.screens()
+        for i, s in enumerate(screens, 1):
+            self.monitor.addItem(screen_label(s, i), screen_id(s))
+        i = self.monitor.findData(cur)
+        if i < 0:   # secilen ekran su an takili degil: listede yine de gorunsun
+            self.monitor.addItem(t("settings.mon_missing"), cur)
+            i = self.monitor.count() - 1
+        self.monitor.setCurrentIndex(i)
+        self.monitor.setEnabled(len(screens) > 1 or cur != "primary")
+        self.monitor.blockSignals(False)
+
+    def _monitor(self):
+        val = self.monitor.currentData()
+        if not val:
+            return
+        SETTINGS.data["monitor"] = val
+        SETTINGS.save()
+        isl = self.ctx.island
+        if isl is not None:
+            QTimer.singleShot(0, isl.apply_monitor)
 
     def _sub(self, i):
         self.subgroup.button(i).setChecked(True)

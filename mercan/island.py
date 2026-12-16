@@ -108,6 +108,25 @@ def _notch_path(rect: QRectF, radius, ear=EAR):
     return p
 
 
+def monitor_mode():
+    """'primary' | 'follow' | ekran kimligi"""
+    return SETTINGS.data.get("monitor", "primary") or "primary"
+
+
+def screen_id(scr):
+    """Ekranin kalici kimligi: Windows aygit adi (\\\\.\\DISPLAY2) + model."""
+    return f"{scr.name()}|{scr.model() or scr.manufacturer()}"
+
+
+def screen_label(scr, idx):
+    g = scr.geometry()
+    dpr = scr.devicePixelRatio()
+    w, h = round(g.width() * dpr), round(g.height() * dpr)
+    name = (scr.model() or scr.manufacturer() or scr.name()).strip() or scr.name()
+    prim = " ★" if scr is QGuiApplication.primaryScreen() else ""
+    return f"{idx}. {name} · {w}×{h}{prim}"
+
+
 def hide_style():
     return SETTINGS.data.get("hide_style", "notch")
 
@@ -344,23 +363,98 @@ class Island(QWidget):
         self._tuck_t = QTimer(self, singleShot=True, timeout=self.tuck)
         self._notch_t = QTimer(self, interval=150, timeout=self._notch_tick)
 
+        # coklu monitor: ada hangi ekranda duracak
+        self._screen = None
+        self._watched = set()
+        self._follow_t = QTimer(self, interval=350, timeout=self._follow_tick)
+        app = QGuiApplication.instance()
+        app.screenAdded.connect(lambda *_: QTimer.singleShot(300, self.apply_monitor))
+        app.screenRemoved.connect(lambda *_: QTimer.singleShot(300, self.apply_monitor))
+        app.primaryScreenChanged.connect(lambda *_: QTimer.singleShot(300, self.apply_monitor))
+        self._screen = self.target_screen()
+        self._watch_screens()
         self.setGeometry(self._rect(pw(), ph()))
-        scr = QGuiApplication.primaryScreen()
-        if scr:
-            scr.geometryChanged.connect(lambda *_: self.setGeometry(self._current_rect()))
+        if monitor_mode() == "follow":
+            self._follow_t.start()
         ctx.notes_center.notified.connect(lambda ti, bo: self.peek(f"{ti}: {bo}" if bo else ti))
         QTimer.singleShot(3000, self.schedule_tuck)
 
+    # ------------------------------------------------------------ monitor
+    def target_screen(self):
+        """Ayara gore adanin duracagi ekran. Secilen ekran takili degilse ana ekran."""
+        mode = monitor_mode()
+        screens = QGuiApplication.screens()
+        if mode == "follow":
+            s = QGuiApplication.screenAt(QCursor.pos())
+            if s:
+                return s
+        elif mode != "primary":
+            for s in screens:
+                if screen_id(s) == mode:
+                    return s
+        return QGuiApplication.primaryScreen()
+
+    def screen_geo(self):
+        scr = self._screen
+        if scr is None or scr not in QGuiApplication.screens():
+            scr = self._screen = self.target_screen()
+        return scr.geometry() if scr else QRect(0, 0, 1920, 1080)
+
+    def _watch_screens(self):
+        for s in QGuiApplication.screens():
+            if id(s) not in self._watched:
+                self._watched.add(id(s))
+                s.geometryChanged.connect(lambda *_, sc=s: self._screen_geo_changed(sc))
+
+    def _screen_geo_changed(self, scr):
+        if scr is self._screen:
+            self.anim.stop()
+            self.setGeometry(self._current_rect())
+
+    def apply_monitor(self):
+        """Ayar degisti ya da ekran takildi/cikarildi: adayi dogru ekrana tasi."""
+        self._watch_screens()
+        if monitor_mode() == "follow":
+            self._follow_t.start()
+        else:
+            self._follow_t.stop()
+        self.move_to_screen(self.target_screen(), force=True)
+
+    def move_to_screen(self, scr, force=False):
+        if scr is None or (scr is self._screen and not force):
+            return
+        self._screen = scr
+        self.anim.stop()
+        self.setGeometry(self._current_rect())
+        self.update()
+
+    def _follow_tick(self):
+        """Fare baska ekrana gecince ada da gecer (panel acikken ya da ustundeyken beklemez)."""
+        if self.expanded or self.pinned or self.anim.state() == self.anim.State.Running:
+            return
+        if self.geometry().contains(QCursor.pos()):
+            return
+        s = QGuiApplication.screenAt(QCursor.pos())
+        if s is not None and s is not self._screen:
+            self.move_to_screen(s)
+
+    def _to_cursor_screen(self):
+        """Kisayolla acilista takip modunda farenin oldugu ekranda ac."""
+        if monitor_mode() == "follow" and not self.expanded:
+            s = QGuiApplication.screenAt(QCursor.pos())
+            if s is not None and s is not self._screen:
+                self._screen = s
+                self.anim.stop()
+                self.setGeometry(self._current_rect())
+
     # ------------------------------------------------------------ geometri
     def _rect(self, w, h):
-        scr = QGuiApplication.primaryScreen()
-        g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
+        g = self.screen_geo()
         gap = 0 if SETTINGS.data.get("auto_hide", False) else TOP_GAP  # gizlenirken ekranin ust kenarina yapisik
         return QRect(g.x() + (g.width() - w) // 2, g.y() + gap, w, h)
 
     def _tuck_rect(self):
-        scr = QGuiApplication.primaryScreen()
-        g = scr.geometry() if scr else QRect(0, 0, 1920, 1080)
+        g = self.screen_geo()
         if hide_style() in ("notch", "pill"):
             w, h = notch_size()
         else:
@@ -654,6 +748,7 @@ class Island(QWidget):
             self.hide()
 
     def toggle_search(self):
+        self._to_cursor_screen()
         if not self.isVisible():
             self._settle(tucked=False)
             self.show()
@@ -676,6 +771,7 @@ class Island(QWidget):
         self.open_panel("ai")
 
     def open_panel(self, tab=None):
+        self._to_cursor_screen()
         if not self.isVisible():
             self._settle(tucked=False)
             self.show()

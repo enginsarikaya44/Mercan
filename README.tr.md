@@ -79,6 +79,7 @@ Ekranın üst ortasında küçük bir hap durur: saat (AM/PM), gün ve tarih, ha
 - **Oyun ve tam ekran modu**: ana ekranda tam ekran bir oyun, video ya da sunum öndeyken ada kendini gizler. **Ctrl+Alt+G**, tepsi menüsü ya da Hızlı ayarlar'dan elle de açılır. Bildirim sesleri ve mesajları ertelenir, mod kapanınca özet gelir; sistem izleme kaynak harcamamak için durur.
 - **Notlar** ve **hatırlatıcılar**: `10dk çay`, `18:30 toplantı`, `yarın 09:00 dişçi`.
 - **Görünüm**: 6 tema, vurgu rengi, opaklık ve ayarlanabilir hap boyutu (%70–160). **Otomatik gizle** açıkken hap, ekranın üst kenarına yapışık küçük siyah bir çentiğe dönüşür; içinde yalnızca saat, müzik çubukları ya da çalışan zamanlayıcı görünür. Fareyle üzerine gelince panele büyür. Gizliyken görünüşü (siyah çentik, temanın renginde küçük ada ya da ince çizgi) ve üzerine gelince ne olacağı (doğrudan panel ya da önce ada, panel tıklayınca) seçilebilir.
+- **Çoklu monitör**: ada ana ekranda, seçtiğin bir monitörde ya da farenin bulunduğu ekranda durabilir. Tam ekran algısı monitör bazında çalışır; ikinci ekranda video açıkken ilk ekrandaki ada kaybolmaz.
 - **Sekmeler**: Ayarlar > Sekmeler'den sürükleyerek sırala, kullanmadıklarını kapat.
 - **Dil**: Türkçe / English, anında değişir.
 

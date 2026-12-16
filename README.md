@@ -81,6 +81,7 @@ A small pill sits at the top centre of your screen showing the time (AM/PM), the
 - **Game & full-screen mode**: the island hides itself while a full-screen game, video or presentation is in front on the main display. Turn it on by hand with **Ctrl+Alt+G**, the tray menu or Quick settings. Notification sounds and pop-ups are held and you get a summary afterwards; the system monitor pauses to save resources.
 - **Notes** and **reminders**: `10m tea`, `18:30 meeting`, `tomorrow 09:00 dentist`.
 - **Appearance**: 6 themes, accent colour, opacity and an adjustable pill size (70–160%). **Auto-hide** shrinks the pill into a small black notch attached to the top edge of the screen, showing just the time, music bars or a running timer; hover it and it grows into the panel. You choose how it looks when hidden (black notch, a small island in your theme colours, or a thin line) and what hovering does (open the panel straight away, or show the island first and open the panel on click).
+- **Multiple monitors**: put the island on your main display, on a specific monitor, or let it follow the mouse to whichever screen you're on. Full-screen detection works per monitor, so a video on your second screen doesn't hide the island on the first.
 - **Tabs**: reorder them by dragging and switch off the ones you don't use in Settings > Tabs.
 - **Language**: English / Türkçe, switches instantly.
 
