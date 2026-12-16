@@ -594,7 +594,8 @@ class AISettings(QWidget):
         lay.addWidget(info)
         row = QHBoxLayout()
         row.addWidget(QLabel(t("aiset.key")))
-        self.key = QLineEdit(SETTINGS.data.get("gemini_key", ""))
+        from ..ai_client import api_key
+        self.key = QLineEdit(api_key())
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
         self.key.setPlaceholderText("AIza…")
         self.key.editingFinished.connect(self._save_key)
@@ -640,8 +641,8 @@ class AISettings(QWidget):
         self._rid = None
 
     def _save_key(self):
-        SETTINGS.data["gemini_key"] = self.key.text().strip()
-        SETTINGS.save()
+        from ..ai_client import set_api_key
+        set_api_key(self.key.text())
         self.ctx.ai.forget_model()
 
     def _save_model(self):

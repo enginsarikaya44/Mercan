@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from .config import IS_WIN
+from .config import IS_WIN, sys_exe
 
 IMAGE = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".ico", ".heic"}
 AUDIO = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma"}
@@ -52,7 +52,7 @@ def find_ffmpeg():
 def install_ffmpeg():
     """winget ile ffmpeg kurar (gorunur pencerede, kullanici onaylar)."""
     if IS_WIN:
-        subprocess.Popen(["cmd", "/c", "start", "FFmpeg", "cmd", "/k",
+        subprocess.Popen([sys_exe("cmd.exe"), "/c", "start", "FFmpeg", sys_exe("cmd.exe"), "/k",
                           "winget install -e --id Gyan.FFmpeg --accept-package-agreements --accept-source-agreements"
                           " && echo. && echo Bitti, bu pencereyi kapatabilirsin."])
 
@@ -233,14 +233,17 @@ class FileConverter(QObject):
                 app = win32com.client.DispatchEx("Word.Application")
                 app.Visible = False
                 app.DisplayAlerts = 0
+                app.AutomationSecurity = 3          # msoAutomationSecurityForceDisable: makro calismaz
                 try:
-                    doc = app.Documents.Open(str(src), ReadOnly=True, AddToRecentFiles=False)
+                    doc = app.Documents.Open(str(src), ConfirmConversions=False, ReadOnly=True,
+                                             AddToRecentFiles=False, Visible=False)
                     doc.ExportAsFixedFormat(str(dst), 17)
                     doc.Close(False)
                 finally:
                     app.Quit()
             elif k == "slides":
                 app = win32com.client.DispatchEx("PowerPoint.Application")
+                app.AutomationSecurity = 3
                 try:
                     pres = app.Presentations.Open(str(src), True, False, False)
                     pres.SaveAs(str(dst), 32)
@@ -251,8 +254,10 @@ class FileConverter(QObject):
                 app = win32com.client.DispatchEx("Excel.Application")
                 app.Visible = False
                 app.DisplayAlerts = False
+                app.AutomationSecurity = 3
+                app.AskToUpdateLinks = False
                 try:
-                    wb = app.Workbooks.Open(str(src), ReadOnly=True)
+                    wb = app.Workbooks.Open(str(src), UpdateLinks=0, ReadOnly=True)
                     wb.ExportAsFixedFormat(0, str(dst))
                     wb.Close(False)
                 finally:

@@ -26,7 +26,25 @@ LANG_EN = {c: en for c, _, en in LANGS}
 
 
 def api_key():
-    return (SETTINGS.data.get("gemini_key") or "").strip()
+    from .config import unprotect
+    enc = SETTINGS.data.get("gemini_key_enc")
+    if enc:
+        return (unprotect(enc) or "").strip()
+    plain = (SETTINGS.data.get("gemini_key") or "").strip()
+    if plain:                       # eski surumden kalan acik anahtari sifreliye tasi
+        set_api_key(plain)
+    return plain
+
+
+def set_api_key(key):
+    from .config import protect
+    key = (key or "").strip()
+    SETTINGS.data.pop("gemini_key", None)
+    if key:
+        SETTINGS.data["gemini_key_enc"] = protect(key)
+    else:
+        SETTINGS.data.pop("gemini_key_enc", None)
+    SETTINGS.save()
 
 
 def _request(url, body=None, key=None, timeout=60):
@@ -37,7 +55,7 @@ def _request(url, body=None, key=None, timeout=60):
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data else "GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - sabit Google adresi
-            return json.loads(r.read().decode("utf-8"))
+            return json.loads(r.read(8 * 1024 * 1024).decode("utf-8"))
     except urllib.error.HTTPError as e:
         try:
             msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")

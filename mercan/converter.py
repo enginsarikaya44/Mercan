@@ -173,7 +173,7 @@ class Converter(QObject):
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mercan"})
                 with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - sabit adresler
-                    rates = pick(json.loads(r.read().decode("utf-8")))
+                    rates = pick(json.loads(r.read(2 * 1024 * 1024).decode("utf-8")))
                 if rates:
                     break
             except Exception:
@@ -188,6 +188,8 @@ class Converter(QObject):
     def query(self, text):
         """Donus: (sonuc_metni, kopyalanacak_deger, aciklama) ya da None.
         aciklama == 'loading' ise kurlar henuz yuklenmedi."""
+        if len(text) > 80:
+            return None
         m = QUERY_RE.match(text.replace("’", "'"))
         if not m:
             return None

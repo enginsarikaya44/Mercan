@@ -4,9 +4,10 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QTimer, QSize
 from PyQt6.QtGui import QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QImage, QPolygonF
 from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QSlider, QAbstractButton)
 
+from ..config import SETTINGS
 from .. import theme, system
 from ..i18n import t
-from . import muted
+from . import muted, plain_tip
 
 COVER = 128
 
@@ -203,8 +204,7 @@ class MusicPage(QWidget):
         ctx.worker.cover_changed.connect(self.cover.set_image)
         ctx.lyrics.ready.connect(self._lyrics_ready)
         self._poll = QTimer(self, interval=2500, timeout=self._sync_volume)
-        self._tick = QTimer(self, interval=200, timeout=self._advance)
-        self._tick.start()
+        self._tick = QTimer(self, interval=1000, timeout=self._advance)
         last = getattr(ctx.worker, "last", None)
         if last:
             self._media(last)
@@ -213,15 +213,31 @@ class MusicPage(QWidget):
     def on_shown(self):
         self._sync_volume()
         self._poll.start()
+        self._retick()
+        self._advance()
 
     def hideEvent(self, e):
         self._poll.stop()
         super().hideEvent(e)
+        QTimer.singleShot(0, self._retick)
+
+    def _retick(self):
+        """Ilerleme zamanlayicisi yalnizca calarken calisir. Senkron soz varsa ve ekranda
+        (panelde ya da hapta) gosteriliyorsa 200 ms, degilse 1 sn."""
+        if not self.playing:
+            self._tick.stop()
+            return
+        synced = bool(self.lyr and self.lyr.synced)
+        fast = synced and (self.isVisible() or SETTINGS.data.get("pill_lyrics", True))
+        self._tick.setInterval(200 if fast else 1000)
+        if not self._tick.isActive():
+            self._tick.start()
 
     def _cmd(self, name):
         if name == "toggle":
             self.playing = not self.playing
             self.play.set_kind("pause" if self.playing else "play")
+            self._retick()
         self.ctx.worker.media(name)
 
     def _seek(self):
@@ -264,10 +280,12 @@ class MusicPage(QWidget):
             self.cover.set_image(b"")
             self.line1.setText("")
             self.line2.setText("")
+            self.ctx.current_lyric = ""
+            self._retick()
             return
         fm = self.title.fontMetrics()
         self.title.setText(fm.elidedText(m.get("title") or "—", Qt.TextElideMode.ElideRight, 330))
-        self.title.setToolTip(m.get("title") or "")
+        self.title.setToolTip(plain_tip(m.get("title") or ""))
         afm = self.artist.fontMetrics()
         self.artist.setText(afm.elidedText(m.get("artist") or t("music.unknown_artist"),
                                            Qt.TextElideMode.ElideRight, 330))
@@ -285,10 +303,12 @@ class MusicPage(QWidget):
             self.lyr = None
             self.line1.setText("")
             self.line2.setText("")
+        self._retick()
         self._advance()
 
     def _lyrics_ready(self, key, lyr):
         self.lyr = lyr
+        self._retick()
         if not lyr.synced:
             if lyr.instrumental:
                 self.line1.setText("♪  " + t("music.instrumental"))
@@ -303,6 +323,15 @@ class MusicPage(QWidget):
 
     def _advance(self):
         pos = self.pos + (time.time() - self.pos_ts if self.playing else 0)
+        if not self.isVisible():
+            # panel kapali: yalnizca haptaki soz satirini guncelle
+            lyr = self.lyr
+            cur_line = ""
+            if lyr and lyr.synced:
+                i = lyr.index_at(pos)
+                cur_line = lyr.lines[i][1] if i >= 0 else ""
+            self.ctx.current_lyric = cur_line
+            return
         if self.duration > 0:
             pos = min(pos, self.duration)
             self.seek.setRange(0, self.duration)

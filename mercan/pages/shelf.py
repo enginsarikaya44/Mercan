@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLi
 
 from .. import theme, system
 from ..i18n import t
-from . import muted
+from . import muted, plain_tip
 
 
 class ShelfList(QListWidget):
@@ -125,7 +125,7 @@ class ShelfPage(QWidget):
             short = name if len(name) <= 22 else name[:19] + "…"
             it = QListWidgetItem(self.icons.icon(QFileInfo(p)), short)
             it.setData(Qt.ItemDataRole.UserRole, p)
-            it.setToolTip(p)
+            it.setToolTip(plain_tip(p))
             self.list.addItem(it)
         self.count.setText(t("shelf.count", n=len(self.store.paths)))
         self.empty.setVisible(not self.store.paths)

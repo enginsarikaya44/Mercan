@@ -97,8 +97,7 @@ class AskView(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        self.view = QTextBrowser()
-        self.view.setOpenExternalLinks(True)
+        self.view = SafeBrowser()
         self.view.setStyleSheet(f"QTextBrowser{{background: {theme.ov(12)}; border: none; border-radius: 12px;"
                                 f" padding: 10px; color: {theme.TEXT};}}")
         lay.addWidget(self.view, 1)
@@ -282,6 +281,27 @@ class TranslateView(QWidget):
         if rid == self.pending:
             self.pending = None
             self.out.setPlainText(f"{t('ask.error')}: {err}")
+
+
+# ====================================================================== guvenli goruntuleyici
+class SafeBrowser(QTextBrowser):
+    """Yapay zeka cevabi guvenilmez metindir: yalnizca http(s) linkleri tarayicida acilir,
+    resim/dosya gibi hicbir kaynak yuklenmez (file:// ya da \\\\sunucu yollari dahil)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+        self.anchorClicked.connect(self._open)
+
+    def loadResource(self, kind, url):
+        return None
+
+    @staticmethod
+    def _open(url):
+        if url.scheme() in ("http", "https") and url.host():
+            import webbrowser
+            webbrowser.open(url.toString())
 
 
 # ====================================================================== sekme

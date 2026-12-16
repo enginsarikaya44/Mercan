@@ -8,10 +8,15 @@ from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 
 from mercan import theme
-from mercan.config import DATA_DIR, IS_WIN, APP_NAME, SETTINGS, set_autostart, apply_panel_scale_env
+from mercan.config import (DATA_DIR, IS_WIN, APP_NAME, SETTINGS, set_autostart, apply_panel_scale_env,
+                           harden_process)
 from mercan.i18n import t
 
-SERVER_NAME = "Mercan-single-instance"
+import getpass as _gp
+try:
+    SERVER_NAME = "Mercan-single-instance-" + "".join(c for c in _gp.getuser() if c.isalnum())[:32]
+except Exception:
+    SERVER_NAME = "Mercan-single-instance"
 
 
 def log_exceptions(exc_type, exc, tb):
@@ -80,6 +85,7 @@ class Context:
 
 def main():
     sys.excepthook = log_exceptions
+    harden_process()
     if IS_WIN:
         try:
             import ctypes
@@ -113,6 +119,7 @@ def main():
         return 0
     QLocalServer.removeServer(SERVER_NAME)
     server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(SERVER_NAME)
 
     from mercan.island import Island

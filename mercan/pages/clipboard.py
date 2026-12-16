@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLi
 
 from .. import theme
 from ..i18n import t
-from . import muted
+from . import muted, plain_tip
 
 FILTERS = [("all", "clip.all"), ("text", "clip.text"), ("link", "clip.links"),
            ("image", "clip.images"), ("files", "clip.files")]
@@ -116,7 +116,7 @@ class ClipboardPage(QWidget):
             li.setData(Qt.ItemDataRole.UserRole, it["id"])
             li.setSizeHint(QSize(0, 60))
             if k in ("text", "link"):
-                li.setToolTip(it["text"][:600])
+                li.setToolTip(plain_tip(it["text"][:600]))
             self.list.addItem(li)
         self.empty.setVisible(self.list.count() == 0)
 

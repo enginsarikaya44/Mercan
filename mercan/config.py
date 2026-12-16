@@ -8,6 +8,29 @@ APP_NAME = "Mercan"
 IS_WIN = sys.platform == "win32"
 
 
+def sys_exe(name):
+    """Windows sistem programinin tam yolu (calisma klasorundeki ayni adli bir dosya calismasin)."""
+    if not IS_WIN:
+        return name
+    root = os.environ.get("SystemRoot", r"C:\Windows")
+    sub_ = {"powershell.exe": r"System32\WindowsPowerShell\v1.0\powershell.exe",
+            "explorer.exe": "explorer.exe"}.get(name.lower(), "System32\\" + name)
+    path = os.path.join(root, sub_)
+    return path if os.path.exists(path) else name
+
+
+def harden_process():
+    """DLL ve program aramasinda calisma klasorunu devre disi birak."""
+    if not IS_WIN:
+        return
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetDllDirectoryW("")
+    except Exception:
+        pass
+
+
 def _data_dir() -> Path:
     base = Path(os.environ.get("APPDATA") or str(Path.home() / ".config"))
     p = base / APP_NAME
@@ -126,3 +149,57 @@ def restart_app():
         args = [str(Path(__file__).resolve().parent.parent / "main.py"), "--restart"]
     QProcess.startDetached(prog, args)
     QApplication.quit()
+
+
+# ---------------------------------------------------------------- gizli degerler (API anahtari)
+def protect(text: str) -> str:
+    """Windows'ta DPAPI ile yalnizca bu kullanicinin cozebilecegi sekilde sifreler."""
+    import base64
+    raw = text.encode("utf-8")
+    if IS_WIN:
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class BLOB(ctypes.Structure):
+                _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+            buf = ctypes.create_string_buffer(raw, len(raw))
+            src, out = BLOB(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), BLOB()
+            if ctypes.windll.crypt32.CryptProtectData(ctypes.byref(src), "Mercan", None, None, None, 0x1,
+                                                      ctypes.byref(out)):
+                try:
+                    return "dpapi:" + base64.b64encode(ctypes.string_at(out.pbData, out.cbData)).decode()
+                finally:
+                    ctypes.windll.kernel32.LocalFree(out.pbData)
+        except Exception:
+            pass
+    return "b64:" + base64.b64encode(raw).decode()
+
+
+def unprotect(value: str) -> str:
+    import base64
+    try:
+        kind, data = value.split(":", 1)
+        raw = base64.b64decode(data)
+    except Exception:
+        return ""
+    if kind == "b64":
+        return raw.decode("utf-8", "ignore")
+    if kind == "dpapi" and IS_WIN:
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class BLOB(ctypes.Structure):
+                _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+            buf = ctypes.create_string_buffer(raw, len(raw))
+            src, out = BLOB(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), BLOB()
+            if ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(src), None, None, None, None, 0x1,
+                                                        ctypes.byref(out)):
+                try:
+                    return ctypes.string_at(out.pbData, out.cbData).decode("utf-8", "ignore")
+                finally:
+                    ctypes.windll.kernel32.LocalFree(out.pbData)
+        except Exception:
+            pass
+    return ""

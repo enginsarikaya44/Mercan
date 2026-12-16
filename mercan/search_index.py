@@ -1,5 +1,6 @@
 """Uygulama, Windows ayari ve dosya dizini + hesap makinesi."""
 import ast
+import math
 import json
 import operator
 import os
@@ -7,7 +8,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from .config import IS_WIN
+from .config import IS_WIN, sys_exe
 from .i18n import lang
 
 # (Turkce, Ingilizce, URI)
@@ -55,7 +56,11 @@ class SearchIndex:
     def __init__(self):
         self.entries = []  # dict(name, kind, target, low)
         self.ready = False
-        threading.Thread(target=self._build, daemon=True, name="search-index").start()
+        # Acilisi yavaslatmasin: dizin birkac saniye sonra arka planda olusturulur
+        t = threading.Timer(4.0, self._build)
+        t.daemon = True
+        t.name = "search-index"
+        t.start()
 
     # ------------------------------------------------------------ olusturma
     def _build(self):
@@ -77,7 +82,7 @@ class SearchIndex:
         if IS_WIN:
             try:
                 raw = subprocess.run(
-                    ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                    [sys_exe("powershell.exe"), "-NoProfile", "-NonInteractive", "-Command",
                      "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
                     capture_output=True, timeout=25, creationflags=0x08000000).stdout
                 data = json.loads(raw.decode("utf-8", "ignore") or "[]")
@@ -158,6 +163,8 @@ _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
 def calc(expr):
     """Guvenli dort islem. Ifade degilse None."""
     e = expr.strip().replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
+    if len(e) > 200:
+        return None
     if not e or not any(c.isdigit() for c in e) or not any(c in "+-*/%" for c in e):
         return None
     if any(c.isalpha() for c in e):
@@ -169,9 +176,15 @@ def calc(expr):
             if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
                 return n.value
             if isinstance(n, ast.BinOp) and type(n.op) in _OPS:
-                if isinstance(n.op, ast.Pow) and abs(ev(n.right)) > 100:
+                a, b = ev(n.left), ev(n.right)
+                if isinstance(n.op, ast.Pow):
+                    # (9**99)**99 gibi devasa sonuclar uygulamayi kilitlemesin
+                    if abs(b) > 100 or (abs(a) > 1 and abs(b) * math.log10(abs(a)) > 400):
+                        raise ValueError
+                v = _OPS[type(n.op)](a, b)
+                if isinstance(v, int) and v.bit_length() > 1400:
                     raise ValueError
-                return _OPS[type(n.op)](ev(n.left), ev(n.right))
+                return v
             if isinstance(n, ast.UnaryOp) and type(n.op) in _OPS:
                 return _OPS[type(n.op)](ev(n.operand))
             raise ValueError

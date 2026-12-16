@@ -47,7 +47,7 @@ def parse_lrc(text):
 def _get(url):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - sabit adres
-        return json.loads(r.read().decode("utf-8"))
+        return json.loads(r.read(2 * 1024 * 1024).decode("utf-8"))
 
 
 def fetch(title, artist, album="", duration=0):

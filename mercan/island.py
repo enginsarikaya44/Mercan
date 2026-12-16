@@ -147,7 +147,8 @@ class PillView(QWidget):
         self.peek = None
         self.weather = None  # (tur, gunduz, sicaklik_metni)
         self._phase = 0
-        self._clock = QTimer(self, interval=1000, timeout=self.update)
+        self._clock = QTimer(self, interval=1000, timeout=self._clock_tick)
+        self._shown_key = None
         self._clock.start()
         self._bars = QTimer(self, interval=110, timeout=self._step)
         ctx.worker.media_changed.connect(self._media)
@@ -163,6 +164,11 @@ class PillView(QWidget):
         elif not self.playing:
             self._bars.stop()
         self.update()
+        isl = self.parentWidget()
+        if isl is not None and getattr(isl, "tucked", False):
+            isl.update()
+            if self.playing and hasattr(isl, "_notch_t") and isl.isVisible():
+                isl._notch_t.start(150)
 
     def _weather(self, d):
         cur = d.get("current", {})
@@ -173,6 +179,16 @@ class PillView(QWidget):
     def _step(self):
         self._phase += 1
         self.update()
+
+    def _clock_tick(self):
+        """Saniyede bir yalnizca gosterilen bir sey degistiyse yeniden ciz (saat dakikada bir degisir)."""
+        if not self.isVisible():
+            return
+        tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
+        key = (dt.datetime.now().strftime("%Y%m%d%H%M"), tt, getattr(self.ctx, "current_lyric", ""))
+        if key != self._shown_key:
+            self._shown_key = key
+            self.update()
 
     def set_peek(self, text):
         self.peek = text
@@ -304,8 +320,10 @@ class PanelView(QWidget):
         lay.addWidget(self.stack, 1)
         from .pages import build_pages
         self.pages = build_pages(ctx, self)
+        from .pages import plain_labels
         for key in TABS:
             self.stack.addWidget(self.pages[key])
+            plain_labels(self.pages[key])
         self.current = None
         last = SETTINGS.data.get("last_tab")
         self.show_tab(last if last in shown else shown[0])
@@ -615,10 +633,20 @@ class Island(QWidget):
         self._tuck_t.start(ms if ms is not None else int(SETTINGS.data.get("auto_hide_delay", 1500)))
 
     def _notch_tick(self):
-        if self.tucked and self.isVisible():
-            self.update()
-        else:
+        if not (self.tucked and self.isVisible()):
             self._notch_t.stop()
+            return
+        # muzik caliyorsa cubuklar oynar (150 ms); degilse saniyede bir, yalnizca saat/sayac degisince
+        if self.pill.playing:
+            self._notch_t.setInterval(150)
+            self.update()
+            return
+        self._notch_t.setInterval(1000)
+        tt = self.ctx.timer.pill_text() if getattr(self.ctx, "timer", None) else ""
+        key = (dt.datetime.now().strftime("%Y%m%d%H%M"), tt)
+        if key != getattr(self, "_notch_key", None):
+            self._notch_key = key
+            self.update()
 
     def tuck(self):
         if (not self.auto_hide_on() or self.expanded or self.pinned or self._peeking or self.tucked

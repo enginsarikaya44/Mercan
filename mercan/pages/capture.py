@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QToolButton, QLi
 from .. import theme, system
 from ..capture import shots_dir
 from ..i18n import t
-from . import muted, header
+from . import muted, header, plain_tip
 
 
 class CapturePage(QWidget):
@@ -81,7 +81,7 @@ class CapturePage(QWidget):
                 self._thumbs[key] = QIcon(pm)
             it = QListWidgetItem(self._thumbs[key], os.path.basename(f)[7:23].replace("_", " "))
             it.setData(Qt.ItemDataRole.UserRole, f)
-            it.setToolTip(f)
+            it.setToolTip(plain_tip(f))
             self.list.addItem(it)
         self.empty.setVisible(not files)
 

@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLineEdit, QListWidget, QListW
 from .. import theme, system
 from ..i18n import t
 from ..search_index import calc
-from . import muted
+from . import muted, plain_tip
 
 KIND_GLYPH = {"app": "app", "setting": "settings", "file": "doc", "folder": "folder",
               "calc": "calc", "web": "web", "conv": "calc"}
@@ -62,7 +62,7 @@ class SearchPage(QWidget):
         it = QListWidgetItem(theme.glyph_icon(KIND_GLYPH.get(kind, "doc"), theme.ACCENT_2), f"{title}\n{sub}")
         it.setData(Qt.ItemDataRole.UserRole, (kind, payload))
         it.setSizeHint(QSize(0, 54))
-        it.setToolTip(str(payload))
+        it.setToolTip(plain_tip(payload))
         self.list.addItem(it)
 
     def _refresh(self):

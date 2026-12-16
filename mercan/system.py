@@ -13,7 +13,7 @@ from pathlib import Path
 from PyQt6.QtCore import QAbstractNativeEventFilter, QUrl
 from PyQt6.QtGui import QDesktopServices
 
-from .config import IS_WIN
+from .config import IS_WIN, sys_exe
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -25,7 +25,7 @@ def open_target(target: str):
         if target.startswith(("http://", "https://")):
             webbrowser.open(target)
         elif target.startswith("shell:AppsFolder"):
-            subprocess.Popen(["explorer.exe", target], creationflags=CREATE_NO_WINDOW if IS_WIN else 0)
+            subprocess.Popen([sys_exe("explorer.exe"), target], creationflags=CREATE_NO_WINDOW if IS_WIN else 0)
         elif IS_WIN:
             os.startfile(target)  # noqa: S606 - kullanicinin kendi sectigi hedef
         else:
@@ -39,7 +39,7 @@ def open_target(target: str):
 
 def reveal_in_folder(path: str):
     if IS_WIN:
-        subprocess.Popen(["explorer.exe", "/select,", os.path.normpath(path)])
+        subprocess.Popen([sys_exe("explorer.exe"), "/select,", os.path.normpath(path)])
     else:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
 

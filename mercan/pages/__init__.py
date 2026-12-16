@@ -27,6 +27,20 @@ def build_pages(ctx, panel):
     return {k: c(ctx, panel) for k, c in classes.items()}
 
 
+def plain_tip(text):
+    """Disaridan gelen metni ipucunda HTML olarak yorumlatmadan gosterir."""
+    import html
+    return "<qt>" + html.escape(str(text)).replace("\n", "<br>") + "</qt>" if text else ""
+
+
+def plain_labels(root):
+    """Paneldeki tum etiketleri duz metin yapar: sarki adi gibi dis metin HTML/resim yukleyemez."""
+    from PyQt6.QtCore import Qt
+    for lb in root.findChildren(QLabel):
+        if not lb.property("rich"):
+            lb.setTextFormat(Qt.TextFormat.PlainText)
+
+
 def muted(text, px=12):
     from .. import theme
     lb = QLabel(text)

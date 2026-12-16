@@ -50,7 +50,7 @@ def fmt_temp(c):
 def _get(url, timeout=10):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - sabit https adresleri
-        return json.loads(r.read().decode("utf-8"))
+        return json.loads(r.read(4 * 1024 * 1024).decode("utf-8"))
 
 
 def geocode(name):

@@ -40,7 +40,7 @@ class FaviconLoader(QObject):
                 try:
                     req = urllib.request.Request(src.format(d=d), headers={"User-Agent": "Mozilla/5.0 Mercan"})
                     with urllib.request.urlopen(req, timeout=8) as r:  # noqa: S310
-                        data = r.read()
+                        data = r.read(512 * 1024)
                     img = QImage.fromData(data)
                     if img.isNull() or img.width() < 24:
                         continue  # cok kucuk ya da varsayilan dunya ikonu

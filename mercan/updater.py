@@ -3,6 +3,7 @@ yeni bir Mercan-Setup-x.y.z.exe varsa indirip sessizce kurar ve Mercan'i yeniden
 
 Pre-release'ler dikkate alinmaz; GitHub'in "latest" uc noktasi yalnizca normal surumleri dondurur.
 """
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,30 @@ API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
 HEADERS = {"User-Agent": f"Mercan/{__version__}", "Accept": "application/vnd.github+json"}
 CHECK_EVERY_H = 6
+MAX_API_BYTES = 2 * 1024 * 1024
+MAX_SETUP_BYTES = 400 * 1024 * 1024
+# Kurulum dosyasi yalnizca GitHub'in kendi adreslerinden indirilir
+DOWNLOAD_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+
+
+def _host_ok(url):
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url)
+    except Exception:
+        return False
+    return u.scheme == "https" and (u.hostname or "").lower() in DOWNLOAD_HOSTS
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Yonlendirmeler de yalnizca https + GitHub adreslerine izinli."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _host_ok(newurl):
+            raise urllib.error.URLError("redirect_blocked")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect)
 
 
 def parse_version(v):
@@ -74,7 +99,7 @@ class Updater(QObject):
         try:
             req = urllib.request.Request(API, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310 - sabit GitHub adresi
-                data = json.loads(r.read().decode("utf-8"))
+                data = json.loads(r.read(MAX_API_BYTES).decode("utf-8"))
             tag = data.get("tag_name") or data.get("name") or ""
             if data.get("prerelease") or data.get("draft") or not is_newer(tag):
                 self._sig.emit("none", tag)
@@ -82,17 +107,27 @@ class Updater(QObject):
             asset = None
             for a in data.get("assets", []):
                 n = a.get("name", "").lower()
-                if n.endswith(".exe") and "setup" in n:
+                if n.endswith(".exe") and "setup" in n and _host_ok(a.get("browser_download_url", "")):
                     asset = a
                     break
+            # GitHub her dosya icin SHA-256 ozeti verir ("digest": "sha256:..."); indirilen dosya buna uymali
+            digest = ""
+            if asset and str(asset.get("digest", "")).lower().startswith("sha256:"):
+                digest = asset["digest"].split(":", 1)[1].strip().lower()
+                if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    digest = ""
+            page = data.get("html_url") or RELEASES_PAGE
+            if not page.startswith(f"https://github.com/{REPO}/"):
+                page = RELEASES_PAGE
             self._sig.emit("available", {
                 "version": ".".join(map(str, parse_version(tag))),
                 "tag": tag,
                 "notes": (data.get("body") or "").strip(),
-                "page": data.get("html_url") or RELEASES_PAGE,
+                "page": page,
                 "url": asset.get("browser_download_url") if asset else None,
                 "size": asset.get("size") if asset else None,
                 "name": asset.get("name") if asset else None,
+                "sha256": digest,
             })
         except urllib.error.HTTPError as e:
             msg = "no_release" if e.code == 404 else f"HTTP {e.code}"
@@ -105,8 +140,8 @@ class Updater(QObject):
         info = self.info
         if not info or self._busy:
             return
-        if not info.get("url") or not installed_mode():
-            # Python'dan calisiyorsa ya da kurulum dosyasi yoksa surum sayfasini ac
+        if not info.get("url") or not info.get("sha256") or not installed_mode():
+            # Python'dan calisiyorsa, kurulum dosyasi ya da dogrulama ozeti yoksa surum sayfasini ac
             from .system import open_target
             open_target(info["page"])
             return
@@ -115,9 +150,17 @@ class Updater(QObject):
 
     def _download_work(self, info):
         try:
-            path = os.path.join(tempfile.gettempdir(), info["name"] or "Mercan-Setup.exe")
+            if not _host_ok(info.get("url", "")):
+                raise RuntimeError("bad_url")
+            # Yalnizca bu kullanicinin yazabildigi, her seferinde yeni bir klasor (paylasimli %TEMP% degil)
+            folder = tempfile.mkdtemp(prefix="mercan-update-")
+            name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(info.get("name") or ""))
+            if not name.lower().endswith(".exe"):
+                name = "Mercan-Setup.exe"
+            path = os.path.join(folder, name)
+            sha = hashlib.sha256()
             req = urllib.request.Request(info["url"], headers={"User-Agent": HEADERS["User-Agent"]})
-            with urllib.request.urlopen(req, timeout=30) as r, open(path + ".part", "wb") as f:  # noqa: S310
+            with _OPENER.open(req, timeout=30) as r, open(path + ".part", "wb") as f:  # noqa: S310
                 total = int(r.headers.get("Content-Length") or info.get("size") or 0)
                 done, last = 0, -1
                 while True:
@@ -125,13 +168,22 @@ class Updater(QObject):
                     if not chunk:
                         break
                     f.write(chunk)
+                    sha.update(chunk)
                     done += len(chunk)
+                    if done > MAX_SETUP_BYTES:
+                        raise RuntimeError("download_too_large")
                     pct = int(done * 100 / total) if total else 0
                     if pct != last:
                         last = pct
                         self._sig.emit("downloading", pct)
             if info.get("size") and os.path.getsize(path + ".part") != info["size"]:
                 raise RuntimeError("download_incomplete")
+            if sha.hexdigest() != info.get("sha256"):
+                os.remove(path + ".part")
+                raise RuntimeError("checksum_mismatch")
+            with open(path + ".part", "rb") as f:
+                if f.read(2) != b"MZ":
+                    raise RuntimeError("not_an_installer")
             os.replace(path + ".part", path)
             self._sig.emit("installing", path)
         except Exception as e:

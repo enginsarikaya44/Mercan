@@ -6,6 +6,7 @@ en yuksek motor turu GPU kullanimi kabul edilir. Sayaclar Ingilizce adla
 eklenir, boylece Turkce Windows'ta da calisir.
 """
 import collections
+import ctypes
 import shutil
 import subprocess
 import threading
@@ -81,14 +82,29 @@ def _cpu_name():
 
 
 def _gpu_name():
+    """Ekran kartlarinin adi. PowerShell/WMI baslatmak yerine dogrudan EnumDisplayDevices (anlik)."""
     if not IS_WIN:
         return ""
     try:
-        out = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-             "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join ' / '"],
-            capture_output=True, timeout=15, creationflags=0x08000000).stdout
-        return out.decode("utf-8", "ignore").strip()
+        from ctypes import wintypes
+
+        class DISPLAY_DEVICEW(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("DeviceName", wintypes.WCHAR * 32),
+                        ("DeviceString", wintypes.WCHAR * 128), ("StateFlags", wintypes.DWORD),
+                        ("DeviceID", wintypes.WCHAR * 128), ("DeviceKey", wintypes.WCHAR * 128)]
+        names, i = [], 0
+        while i < 16:
+            dd = DISPLAY_DEVICEW()
+            dd.cb = ctypes.sizeof(dd)
+            if not ctypes.windll.user32.EnumDisplayDevicesW(None, i, ctypes.byref(dd), 0):
+                break
+            i += 1
+            n = dd.DeviceString.strip()
+            low = n.lower()
+            if n and n not in names and "remote" not in low and "basic display" not in low \
+                    and "virtual" not in low and "indirect" not in low:
+                names.append(n)
+        return " / ".join(names)
     except Exception:
         return ""
 
@@ -106,6 +122,10 @@ def _nvidia():
         return {"temp": temp, "vram_used": used * 1024 * 1024, "vram_total": total * 1024 * 1024}
     except Exception:
         return None
+
+
+ACTIVE_MS = 1000   # Sistem sekmesi acikken
+IDLE_MS = 5000     # panel kapaliyken: yalnizca CPU/RAM gecmisi, pahali GPU sayaci okunmaz
 
 
 class SystemMonitor(QObject):
@@ -130,7 +150,10 @@ class SystemMonitor(QObject):
         self._nv_t = 0
         self._names_ready.connect(self._set_names)
         threading.Thread(target=lambda: self._names_ready.emit(self.cpu_name, _gpu_name()), daemon=True).start()
-        self._t = QTimer(self, interval=1000, timeout=self.sample)
+        self._boot = None
+        self._disk_t = 0
+        self._disk = None
+        self._t = QTimer(self, interval=IDLE_MS, timeout=self.sample)
         self._t.start()
 
     def _set_names(self, cpu, gpu):
@@ -144,11 +167,16 @@ class SystemMonitor(QObject):
             vm = ps.virtual_memory()
             d["ram"] = vm.percent
             d["ram_used"], d["ram_total"] = vm.used, vm.total
-            try:
-                du = ps.disk_usage("C:\\" if IS_WIN else "/")
-                d["disk"], d["disk_used"], d["disk_total"] = du.percent, du.used, du.total
-            except Exception:
-                pass
+            # disk doluluk orani yavas degisir: 30 sn'de bir oku
+            if time.time() - self._disk_t > 30 or self._disk is None:
+                self._disk_t = time.time()
+                try:
+                    du = ps.disk_usage("C:\\" if IS_WIN else "/")
+                    self._disk = (du.percent, du.used, du.total)
+                except Exception:
+                    self._disk = None
+            if self._disk:
+                d["disk"], d["disk_used"], d["disk_total"] = self._disk
             try:
                 n = ps.net_io_counters()
                 now = time.time()
@@ -160,10 +188,15 @@ class SystemMonitor(QObject):
             except Exception:
                 pass
             try:
-                d["uptime"] = time.time() - ps.boot_time()
+                if self._boot is None:
+                    self._boot = ps.boot_time()
+                d["uptime"] = time.time() - self._boot
             except Exception:
                 pass
-        g, vram = self.gpu.read()
+        if self._detailed:
+            g, vram = self.gpu.read()
+        else:
+            g, vram = None, None
         d["gpu"] = g
         d["vram_used"] = vram
         # nvidia-smi pahali: 5 sn'de bir, yalnizca panel aciksa
@@ -181,7 +214,22 @@ class SystemMonitor(QObject):
         self.last = d
         self.sampled.emit(d)
 
-    detailed = False
+    _detailed = False
+
+    @property
+    def detailed(self):
+        return self._detailed
+
+    @detailed.setter
+    def detailed(self, on):
+        on = bool(on)
+        if on == self._detailed:
+            return
+        self._detailed = on
+        if self._t.isActive():
+            self._t.setInterval(ACTIVE_MS if on else IDLE_MS)
+        if on:
+            QTimer.singleShot(0, self.sample)
 
     def _read_nv(self):
         self._nv = _nvidia()
