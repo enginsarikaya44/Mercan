@@ -1,13 +1,19 @@
 import urllib.parse
 
 from PyQt6.QtCore import Qt, QEvent, QTimer, QSize
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLineEdit, QListWidget, QListWidgetItem
 
 from .. import theme, system
 from ..i18n import t
 from ..search_index import calc
 from . import muted, plain_tip
+from ..favicons import cached as cached_favicon
+from ..shell_icons import cache_key
+
+# Ayarlar sonuclari Windows Ayarlar uygulamasinin kendi simgesini kullanir
+SETTINGS_APP = "shell:AppsFolder\\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"
+ICON_ROLE = Qt.ItemDataRole.UserRole + 1
 
 KIND_GLYPH = {"app": "app", "setting": "settings", "file": "doc", "folder": "folder",
               "calc": "calc", "web": "web", "conv": "calc"}
@@ -29,7 +35,7 @@ class SearchPage(QWidget):
         self.input.installEventFilter(self)
         lay.addWidget(self.input)
         self.list = QListWidget()
-        self.list.setIconSize(QSize(20, 20))
+        self.list.setIconSize(QSize(26, 26))
         self.list.itemActivated.connect(self._run)
         self.list.itemClicked.connect(self._run)
         lay.addWidget(self.list, 1)
@@ -37,6 +43,9 @@ class SearchPage(QWidget):
         lay.addWidget(self.status)
         self._t = QTimer(self, singleShot=True, interval=90, timeout=self._refresh)
         ctx.converter.rates_ready.connect(self._refresh)
+        ctx.shell_icons.ready.connect(self._icon_ready)
+        ctx.favicons.loaded.connect(lambda d: self._refresh() if d == "google.com" and self.isVisible() else None)
+        ctx.favicons.ensure(["google.com"])
 
     def focus_input(self):
         self.input.setFocus()
@@ -44,6 +53,11 @@ class SearchPage(QWidget):
 
     def on_shown(self):
         self.focus_input()
+        if self.ctx.search.ready and not getattr(self, "_warmed", False):
+            # Uygulama simgelerini bir kez onceden yukle: sonraki aramalarda aninda gorunur
+            self._warmed = True
+            self.ctx.shell_icons.prefetch([(e["target"], "app") for e in self.ctx.search.entries
+                                           if e["kind"] == "app"] + [(SETTINGS_APP, "app")])
 
     def eventFilter(self, obj, e):
         if obj is self.input and e.type() == QEvent.Type.KeyPress:
@@ -58,12 +72,39 @@ class SearchPage(QWidget):
     def _schedule(self):
         self._t.start()
 
+    def _icon_for(self, kind, payload):
+        """Sonucun kendi simgesi (uygulama, dosya turu, klasor, Ayarlar, Google); yoksa None + bekleyen anahtar."""
+        if kind == "web":
+            p = cached_favicon("google.com")
+            return (QIcon(str(p)) if p else None), None
+        target = {"setting": SETTINGS_APP}.get(kind, payload)
+        if kind not in ("app", "file", "folder", "setting"):
+            return None, None
+        skind = "app" if kind == "setting" else kind
+        icon = self.ctx.shell_icons.get(target, skind)
+        return icon, (None if icon is not None else cache_key(target, skind))
+
     def _add(self, kind, title, sub, payload):
-        it = QListWidgetItem(theme.glyph_icon(KIND_GLYPH.get(kind, "doc"), theme.ACCENT_2), f"{title}\n{sub}")
+        icon, wait_key = self._icon_for(kind, payload)
+        it = QListWidgetItem(icon or theme.glyph_icon(KIND_GLYPH.get(kind, "doc"), theme.ACCENT_2), f"{title}\n{sub}")
         it.setData(Qt.ItemDataRole.UserRole, (kind, payload))
+        it.setData(ICON_ROLE, wait_key)
         it.setSizeHint(QSize(0, 54))
         it.setToolTip(plain_tip(payload))
         self.list.addItem(it)
+
+    def _icon_ready(self, key):
+        """Arka planda alinan simge geldi: bu simgeyi bekleyen satirlari guncelle."""
+        if not self.isVisible():
+            return
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            if it.data(ICON_ROLE) == key:
+                kind, payload = it.data(Qt.ItemDataRole.UserRole)
+                icon, _ = self._icon_for(kind, payload)
+                if icon is not None:
+                    it.setIcon(icon)
+                it.setData(ICON_ROLE, None)
 
     def _refresh(self):
         q = self.input.text().strip()

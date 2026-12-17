@@ -66,6 +66,8 @@ class Context:
         self.notes = NotesStore()
         self.notes_center = NotificationCenter()
         self.search = SearchIndex()
+        from mercan.shell_icons import ShellIcons
+        self.shell_icons = ShellIcons()
         self.island = None
         self.hotkey_name = None
         self.capture_hotkey = None
