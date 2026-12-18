@@ -112,6 +112,102 @@ def set_volume(pct):
     _with_endpoint(lambda e: e.SetMasterVolumeLevelScalar(max(0, min(100, pct)) / 100.0, None))
 
 
+# ---------------------------------------------------------------- uygulama sesi (Ses Karistirici)
+def _app_candidates(aumid):
+    """Medya kaynaginin kimliginden (ör. 'Spotify.exe', 'chrome.exe',
+    'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', 'Chrome._crx_abc') eslesecek adlar."""
+    a = (aumid or "").strip().lower()
+    if not a:
+        return set(), ""
+    names = set()
+    family = ""
+    if "!" in a:
+        pkg, entry = a.split("!", 1)
+        family = pkg.split("_")[0]                      # spotifyab.spotifymusic
+        names.add(entry.replace(".exe", ""))            # spotify
+        names.add(family.split(".")[-1])                # spotifymusic
+    else:
+        base = a.replace("\\", "/").split("/")[-1]
+        if base.endswith(".exe"):
+            names.add(base[:-4])
+        names.add(base.split(".")[0].split("_")[0])     # chrome._crx_... -> chrome
+    # Bazi tarayicilar AUMID olarak ozet (hash) kullanir
+    known = {"308046b0af4a39cb": "firefox", "e7cf176e110c211b": "firefox", "6f193ccc56814779": "firefox"}
+    for k, v in known.items():
+        if k in a:
+            names.add(v)
+    names.discard("")
+    return names, family
+
+
+def app_sessions(aumid):
+    """Bu medya kaynagina ait ses oturumlari (tarayicida birden fazla olabilir)."""
+    if not IS_WIN or not aumid:
+        return []
+    names, family = _app_candidates(aumid)
+    if not names and not family:
+        return []
+    try:
+        from pycaw.pycaw import AudioUtilities
+        sessions = AudioUtilities.GetAllSessions()
+    except Exception:
+        return []
+    out = []
+    for s in sessions:
+        try:
+            proc = s.Process
+            if proc is None:
+                continue
+            pname = proc.name().lower().replace(".exe", "")
+            hit = pname in names
+            if not hit and family:
+                try:
+                    hit = family in proc.exe().lower()
+                except Exception:
+                    hit = False
+            if hit:
+                out.append(s)
+        except Exception:
+            continue
+    return out
+
+
+def get_app_volume(aumid):
+    """(yuzde, sessiz mi) ya da oturum bulunamazsa None."""
+    ss = app_sessions(aumid)
+    if not ss:
+        return None
+    try:
+        # Birden fazla oturum varsa en yuksek ses seviyesi gosterilir
+        vols = [s.SimpleAudioVolume.GetMasterVolume() for s in ss]
+        mutes = [bool(s.SimpleAudioVolume.GetMute()) for s in ss]
+        return round(max(vols) * 100), all(mutes)
+    except Exception:
+        return None
+
+
+def set_app_volume(aumid, pct):
+    ok = False
+    for s in app_sessions(aumid):
+        try:
+            s.SimpleAudioVolume.SetMasterVolume(max(0, min(100, pct)) / 100.0, None)
+            ok = True
+        except Exception:
+            pass
+    return ok
+
+
+def set_app_mute(aumid, m):
+    ok = False
+    for s in app_sessions(aumid):
+        try:
+            s.SimpleAudioVolume.SetMute(1 if m else 0, None)
+            ok = True
+        except Exception:
+            pass
+    return ok
+
+
 def get_mute():
     return bool(_with_endpoint(lambda e: e.GetMute(), False))
 

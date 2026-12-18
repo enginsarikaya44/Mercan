@@ -243,6 +243,15 @@ class SettingsPage(QWidget):
 
         right = QVBoxLayout()
         right.setSpacing(6)
+        srow = QHBoxLayout()
+        srow.addWidget(QLabel(t("settings.shape")))
+        self.shape = QComboBox()
+        self.shape.addItem(t("settings.shape_notch"), "notch")
+        self.shape.addItem(t("settings.shape_float"), "float")
+        self.shape.setCurrentIndex(max(0, self.shape.findData(SETTINGS.data.get("island_shape", "notch"))))
+        self.shape.currentIndexChanged.connect(self._shape)
+        srow.addWidget(self.shape, 1)
+        right.addLayout(srow)
         mrow = QHBoxLayout()
         mrow.addWidget(QLabel(t("settings.monitor")))
         self.monitor = QComboBox()
@@ -304,6 +313,16 @@ class SettingsPage(QWidget):
 
         cur = SETTINGS.data.get("settings_sub", "general")
         self._sub(self.SUBS.index(cur) if cur in self.SUBS else 0)
+
+    def _shape(self):
+        SETTINGS.data["island_shape"] = self.shape.currentData()
+        SETTINGS.save()
+        isl = self.ctx.island
+        if isl is not None:
+            isl.anim.stop()
+            isl.setGeometry(isl._current_rect())
+            isl.pill.update()
+            isl.update()
 
     def _fill_monitors(self):
         from ..island import screen_id, screen_label, monitor_mode

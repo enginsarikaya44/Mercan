@@ -79,8 +79,19 @@ def visible_tabs():
     return [k for k in tab_order() if k not in hidden]
 
 
-def flush_style():
+def island_shape():
+    """'notch': ust kenara yapisik, alt koseleri yuvarlak ada (varsayilan) | 'float': yuzen hap"""
+    return SETTINGS.data.get("island_shape", "notch")
+
+
+def tuck_notch():
+    """Gizlenince centik/ada cizilir mi (ince cizgi degil)."""
     return bool(SETTINGS.data.get("auto_hide", False)) and hide_style() in ("notch", "pill")
+
+
+def flush_style():
+    """Ada ekranin ust kenarina yapisik cizilir mi."""
+    return island_shape() == "notch" or tuck_notch()
 
 
 def _bg_path(rect: QRectF, radius):
@@ -468,7 +479,8 @@ class Island(QWidget):
     # ------------------------------------------------------------ geometri
     def _rect(self, w, h):
         g = self.screen_geo()
-        gap = 0 if SETTINGS.data.get("auto_hide", False) else TOP_GAP  # gizlenirken ekranin ust kenarina yapisik
+        # centik seklinde ya da gizlenirken ekranin ust kenarina yapisik
+        gap = 0 if (SETTINGS.data.get("auto_hide", False) or island_shape() == "notch") else TOP_GAP
         return QRect(g.x() + (g.width() - w) // 2, g.y() + gap, w, h)
 
     def _tuck_rect(self):
@@ -502,7 +514,7 @@ class Island(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         flush = flush_style()
-        if self.tucked and flush:
+        if self.tucked and tuck_notch():
             self._paint_notch(p, r)
             return
         if self.tucked and self.height() <= TUCK_H + 1:

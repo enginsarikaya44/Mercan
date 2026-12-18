@@ -200,6 +200,9 @@ class MusicPage(QWidget):
         root.addLayout(col, 1)
 
         self._setting_vol = False
+        self.aumid = ""
+        self.app_name = ""
+        self.app_vol = False
         ctx.worker.media_changed.connect(self._media)
         ctx.worker.cover_changed.connect(self.cover.set_image)
         ctx.lyrics.ready.connect(self._lyrics_ready)
@@ -247,21 +250,37 @@ class MusicPage(QWidget):
         self._advance()
 
     def _sync_volume(self):
-        v = system.get_volume()
+        """Kaydirici, calan programin kendi ses seviyesini gosterir (Windows Ses Karistiricisi).
+        Programin ses oturumu bulunamazsa Windows'un genel sesine doner."""
+        app = system.get_app_volume(self.aumid) if self.aumid else None
+        self.app_vol = app is not None
+        if app is not None:
+            v, muted_ = app
+        else:
+            v, muted_ = system.get_volume(), system.get_mute()
         self.vol.setEnabled(v is not None)
+        self.vol.setToolTip(t("music.vol_app", app=self.app_name) if self.app_vol else t("music.vol_system"))
+        self.mute_b.setToolTip(self.vol.toolTip())
         if v is not None and not self.vol.isSliderDown():
             self._setting_vol = True
             self.vol.setValue(v)
             self._setting_vol = False
             self.vol_l.setText(f"{v}%")
-        self.mute_b.set_muted(system.get_mute())
+        self.mute_b.set_muted(muted_)
 
     def _vol_changed(self, v):
         self.vol_l.setText(f"{v}%")
-        if not self._setting_vol:
+        if self._setting_vol:
+            return
+        if not (self.app_vol and system.set_app_volume(self.aumid, v)):
             system.set_volume(v)
 
     def _toggle_mute(self):
+        if self.app_vol:
+            cur = system.get_app_volume(self.aumid)
+            if cur is not None and system.set_app_mute(self.aumid, not cur[1]):
+                self._sync_volume()
+                return
         system.set_mute(not system.get_mute())
         self._sync_volume()
 
@@ -271,6 +290,10 @@ class MusicPage(QWidget):
             self.title.setText(t("music.nothing"))
             self.artist.setText(t("music.hint"))
             self.source.setText("")
+            if self.aumid:
+                self.aumid, self.app_name = "", ""
+                if self.isVisible():
+                    QTimer.singleShot(0, self._sync_volume)
             self.play.set_kind("play")
             self.playing = False
             self.duration = 0
@@ -290,6 +313,11 @@ class MusicPage(QWidget):
         self.artist.setText(afm.elidedText(m.get("artist") or t("music.unknown_artist"),
                                            Qt.TextElideMode.ElideRight, 330))
         self.source.setText(m.get("app") or "")
+        aumid = m.get("aumid") or ""
+        if aumid != self.aumid:
+            self.aumid, self.app_name = aumid, (m.get("app") or "")
+            if self.isVisible():
+                QTimer.singleShot(0, self._sync_volume)
         self.playing = bool(m.get("playing"))
         self.play.set_kind("pause" if self.playing else "play")
         self.duration = int(m.get("duration") or 0)

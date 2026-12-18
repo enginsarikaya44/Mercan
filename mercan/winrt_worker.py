@@ -109,6 +109,7 @@ class WinRTWorker(QObject):
         app = (s.source_app_user_model_id or "").split("!")[-1].replace(".exe", "")
         self.last = {
             "active": True, "title": title, "artist": artist, "app": app,
+            "aumid": s.source_app_user_model_id or "",
             "album": getattr(props, "album_title", "") or "",
             "playing": playing, "position": pos, "duration": end,
         }
